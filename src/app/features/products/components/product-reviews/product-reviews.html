@@ -1,20 +1,27 @@
 <section class="reviews">
     <h2 class="reviews__title">Customer Reviews</h2>
+    @if (rating > 0) {
     <div class="reviews__summary">
-    <span class="reviews__avg">{{ rating }}</span>
+    <span class="reviews__avg">{{ rating | number:'1.1-1' }}</span>
     <app-star-rating [rating]="rating" size="lg" />
-    <span class="reviews__count">{{ count }} reviews</span>
     </div>
+    }
+    @if (loading()) {
+    <p class="reviews__empty">Loading reviews…</p>
+    } @else if (reviews().length === 0) {
+    <p class="reviews__empty">No reviews yet for this product.</p>
+    } @else {
     <div class="reviews__list">
-    @for (review of mockReviews; track review.id) {
+    @for (review of reviews(); track review.id) {
         <div class="review">
         <div class="review__header">
             <span class="review__author">{{ review.author }}</span>
             <app-star-rating [rating]="review.rating" size="sm" />
-            <span class="review__date">{{ review.date }}</span>
+            <span class="review__date">{{ review.date | date:'mediumDate' }}</span>
         </div>
         <p class="review__text">{{ review.text }}</p>
         </div>
     }
     </div>
+    }
 </section>
