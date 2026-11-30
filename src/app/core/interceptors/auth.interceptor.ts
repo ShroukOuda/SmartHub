@@ -1,41 +1,86 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { Auth } from '../services/auth';
+import {
+  isAuthEndpointUrl,
+  isCartClaimUrl,
+  isCartSessionUrl,
+  isCartUrl,
+  isTrustedApiUrl,
+} from '../security/trusted-origin';
 
 const CART_TOKEN_KEY = 'smarthub_cart_token';
 
-function isAuthEndpoint(url: string): boolean {
-  return /\/auth\/(login|register|refresh|forgot-password|reset-password|resend-confirmation-email)/.test(url);
-}
+/** Marks a request that has already been retried once after a refresh. */
+export const AUTH_RETRY = new HttpContextToken<boolean>(() => false);
 
-// Attaches the JWT access token to API calls, attaches the guest cart token to
-// cart calls when anonymous, and retries a request once after a token refresh
-// when the API answers 401.
+// Attaches the JWT access token ONLY to trusted backend requests, attaches
+// the guest cart token ONLY to trusted cart requests when anonymous (and
+// to claim requests, which per Swagger require BOTH tokens), and retries
+// a request exactly once after a single shared token refresh on 401.
+//
+// Tokens are NEVER sent to untrusted origins, even if the URL happens to
+// contain the API hostname as a substring, a path segment, or a query
+// parameter. See `core/security/trusted-origin.ts`.
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(Auth);
-  const token = auth.accessToken;
-  const guestCartToken = localStorage.getItem(CART_TOKEN_KEY);
+  const trusted = isTrustedApiUrl(req.url);
+  const token = trusted ? auth.accessToken : null;
+  const guestCartToken = trusted ? localStorage.getItem(CART_TOKEN_KEY) : null;
 
-  let headers: Record<string, string> = {};
-  if (token && !isAuthEndpoint(req.url)) {
-    headers['Authorization'] = `Bearer ${token}`;
+  let authedReq = req;
+  if (trusted) {
+    const headers: Record<string, string> = {};
+
+    // JWT: trusted API only, never on auth endpoints, never over an
+    // explicitly configured Authorization header.
+    if (token && !isAuthEndpointUrl(req.url) && !req.headers.has('Authorization')) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    // Guest cart token: trusted cart requests only, never on the session
+    // endpoint that issues it. Claim requires BOTH tokens (Swagger:
+    // `POST /cart/{id}/claim` security is Bearer + GuestCartToken).
+    // Every other cart request uses Bearer OR guest token, never both.
+    if (isCartUrl(req.url) && !isCartSessionUrl(req.url) && guestCartToken) {
+      if (isCartClaimUrl(req.url)) {
+        if (!req.headers.has('X-Cart-Token')) headers['X-Cart-Token'] = guestCartToken;
+      } else if (!token && !req.headers.has('X-Cart-Token')) {
+        headers['X-Cart-Token'] = guestCartToken;
+      }
+    }
+
+    if (Object.keys(headers).length > 0) {
+      authedReq = req.clone({ setHeaders: headers });
+    }
   }
-  if (!token && guestCartToken && req.url.includes('/cart')) {
-    headers['X-Cart-Token'] = guestCartToken;
-  }
-  const authedReq = Object.keys(headers).length ? req.clone({ setHeaders: headers }) : req;
 
   return next(authedReq).pipe(
     catchError((err: unknown) => {
       const httpErr = err as HttpErrorResponse;
-      if (httpErr.status !== 401 || isAuthEndpoint(req.url) || !auth.refreshToken) {
+      // Only a trusted, non-auth request that has not been retried yet may
+      // trigger a refresh. The refresh request itself is an auth endpoint,
+      // so it can never recurse here. A failed refresh resolves `false`
+      // and the original 401 is re-thrown — exactly once, no loop.
+      if (
+        httpErr.status !== 401 ||
+        !trusted ||
+        isAuthEndpointUrl(req.url) ||
+        req.context.get(AUTH_RETRY) ||
+        !auth.refreshToken
+      ) {
         return throwError(() => err);
       }
-      return auth.refresh().pipe(
-        switchMap(ok => {
+      return auth.refreshShared().pipe(
+        switchMap((ok) => {
           if (!ok) return throwError(() => err);
-          const retry = req.clone({ setHeaders: { Authorization: `Bearer ${auth.accessToken}` } });
+          const newToken = auth.accessToken;
+          if (!newToken) return throwError(() => err);
+          const retry = authedReq.clone({
+            context: req.context.set(AUTH_RETRY, true),
+            setHeaders: { Authorization: `Bearer ${newToken}` },
+          });
           return next(retry);
         }),
       );

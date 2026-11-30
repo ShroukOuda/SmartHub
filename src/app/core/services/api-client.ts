@@ -6,8 +6,13 @@ import { ApiResponse, ApiError } from '../models/api-response';
 
 type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
-// Thin wrapper around HttpClient that knows the API's response envelope:
-// success responses are { Success, Message, Data }, failures carry a Message.
+// Thin wrapper around HttpClient that knows the API's response envelope.
+// The backend is inconsistent about casing: catalog endpoints observed
+// live return camelCase `{data, success, message, errors}`, while the
+// auth login error observed live returns PascalCase
+// `{Details, StatusCode, Message, Data}`. Both shapes are accepted here;
+// anything else falls back to the raw body. Tokens are never included in
+// error messages.
 @Injectable({ providedIn: 'root' })
 export class ApiClient {
   private http = inject(HttpClient);
@@ -36,26 +41,55 @@ export class ApiClient {
         params: this.toHttpParams(params),
       })
       .pipe(
-        map(res => this.unwrap(res)),
-        catchError(err => throwError(() => this.toApiError(err))),
+        map((res) => this.unwrap(res)),
+        catchError((err) => throwError(() => this.toApiError(err))),
       );
   }
 
   private unwrap<T>(res: ApiResponse<T>): T {
-    if (res && res.Success === false) {
-      throw new ApiError(res.Message || 'Request failed.', 200, res.Errors);
+    if (!res || typeof res !== 'object') {
+      throw new ApiError('Request failed.', 200, null);
     }
-    return res?.Data as T;
+    const record = res as unknown as Record<string, unknown>;
+    const success = record['Success'] ?? record['success'];
+    if (success === false) {
+      const message =
+        (typeof record['Message'] === 'string' ? record['Message'] : null) ??
+        (typeof record['message'] === 'string' ? record['message'] : null) ??
+        'Request failed.';
+      const errors = (record['Errors'] ?? record['errors']) as ApiError['errors'];
+      throw new ApiError(message, 200, errors ?? null);
+    }
+    // Envelope (`Data`/`data`) or, for endpoints that return a bare
+    // payload, the body itself.
+    const data = record['Data'] ?? record['data'];
+    if (data !== undefined) return data as T;
+    return res as T;
   }
 
   private toApiError(err: unknown): ApiError {
-    const httpErr = err as { status?: number; error?: { Message?: string; Errors?: ApiError['errors'] }; message?: string };
+    // Errors raised by `unwrap()` (e.g. `Success: false`) are already
+    // normalized ApiErrors — re-wrapping them would drop `errors`.
+    if (err instanceof ApiError) return err;
+    const httpErr = err as {
+      status?: number;
+      error?: Record<string, unknown>;
+      message?: string;
+    };
+    const body = httpErr?.error && typeof httpErr.error === 'object' ? httpErr.error : {};
+    const status =
+      httpErr?.status ??
+      (typeof body['StatusCode'] === 'number' ? body['StatusCode'] : null) ??
+      (typeof body['statusCode'] === 'number' ? body['statusCode'] : null) ??
+      0;
     const message =
-      httpErr?.error?.Message ||
-      (httpErr?.status === 0 ? 'Cannot reach the server. Check your connection.' : null) ||
-      httpErr?.message ||
+      (typeof body['Message'] === 'string' ? body['Message'] : null) ??
+      (typeof body['message'] === 'string' ? body['message'] : null) ??
+      (status === 0 ? 'Cannot reach the server. Check your connection.' : null) ??
+      httpErr?.message ??
       'Something went wrong. Please try again.';
-    return new ApiError(message, httpErr?.status ?? 0, httpErr?.error?.Errors);
+    const errors = (body['Errors'] ?? body['errors'] ?? null) as ApiError['errors'];
+    return new ApiError(message, status, errors);
   }
 
   private toHttpParams(params?: QueryParams): HttpParams {

@@ -2,8 +2,10 @@ import { Component, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
+import { switchMap } from 'rxjs';
 import { Auth } from '../../../../core/services/auth';
 import { Cart } from '../../../cart/services/cart';
+import { getSafeReturnUrl } from '../../../../core/security/return-url';
 
 @Component({
   selector: 'app-login-page',
@@ -37,15 +39,25 @@ export class LoginPage {
     if (this.form.invalid) return;
     this.loading.set(true);
     this.error.set('');
-    this.auth.login(this.form.value.email!, this.form.value.password!).subscribe({
-      next: () => {
-        this.cart.claim();
-        this.router.navigate(['/']);
-      },
-      error: err => {
-        this.loading.set(false);
-        this.error.set(err.message || 'Sign in failed. Check your credentials.');
-      },
-    });
+    // Login, then claim the guest cart BEFORE navigating away, so the
+    // claim is not lost by a race with navigation. `claim()` swallows
+    // its own errors and always completes, so a failed claim never
+    // blocks a successful sign-in.
+    this.auth
+      .login(this.form.value.email!, this.form.value.password!)
+      .pipe(switchMap(() => this.cart.claim()))
+      .subscribe({
+        next: () => {
+          // Only same-origin relative return URLs are honoured; anything
+          // else falls back to the home page. This prevents open redirects.
+          const returnUrl =
+            getSafeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')) ?? '/';
+          this.router.navigateByUrl(returnUrl);
+        },
+        error: (err) => {
+          this.loading.set(false);
+          this.error.set(err.message || 'Sign in failed. Check your credentials.');
+        },
+      });
   }
 }

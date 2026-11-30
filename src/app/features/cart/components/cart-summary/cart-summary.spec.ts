@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { CartSummary } from './cart-summary';
 
@@ -8,7 +11,8 @@ describe('CartSummary', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CartSummary]
+      imports: [CartSummary],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
     })
     .compileComponents();
 

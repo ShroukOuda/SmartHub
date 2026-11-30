@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { CartIcon } from './cart-icon';
 
@@ -8,7 +11,8 @@ describe('CartIcon', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CartIcon]
+      imports: [CartIcon],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
     })
     .compileComponents();
 
