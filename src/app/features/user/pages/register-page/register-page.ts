@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -14,17 +14,41 @@ export class RegisterPage {
   private fb = inject(FormBuilder);
   private auth = inject(Auth);
   private router = inject(Router);
+
+  error = signal('');
+  loading = signal(false);
+
   form = this.fb.group({
-    name:     ['', Validators.required],
-    email:    ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]]
+    firstName: ['', Validators.required],
+    lastName:  ['', Validators.required],
+    userName:  ['', Validators.required],
+    email:     ['', [Validators.required, Validators.email]],
+    password:  ['', [Validators.required, Validators.minLength(8)]],
+    confirmPassword: ['', Validators.required],
   });
+
   onSubmit(): void {
-    if (this.form.valid) {
-      this.auth.register(this.form.value.name!, this.form.value.email!, this.form.value.password!);
-      this.router.navigate(['/']);
+    if (this.form.invalid) return;
+    const v = this.form.value;
+    if (v.password !== v.confirmPassword) {
+      this.error.set('Passwords do not match.');
+      return;
     }
+    this.loading.set(true);
+    this.error.set('');
+    this.auth.register({
+      firstName: v.firstName!,
+      lastName: v.lastName!,
+      userName: v.userName!,
+      email: v.email!,
+      password: v.password!,
+      confirmPassword: v.confirmPassword!,
+    }).subscribe({
+      next: () => this.router.navigate(['/user/login'], { queryParams: { registered: 1 } }),
+      error: err => {
+        this.loading.set(false);
+        this.error.set(err.message || 'Registration failed. Please try again.');
+      },
+    });
   }
-
 }
-
