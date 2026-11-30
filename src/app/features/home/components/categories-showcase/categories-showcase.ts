@@ -1,7 +1,7 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { StaticProducts } from '../../../../core/services/static-products';
+import { Product } from '../../../products/services/product';
 import { ICategory } from '../../../../core/models/icategory';
 
 @Component({
@@ -11,7 +11,14 @@ import { ICategory } from '../../../../core/models/icategory';
   styleUrl: './categories-showcase.css',
 })
 export class CategoriesShowcase implements OnInit {
-  categories: ICategory[] = [];
-  private ps = inject(StaticProducts);
-  ngOnInit(): void { this.categories = this.ps.getCategories(); }
+  categories = signal<ICategory[]>([]);
+  loading = signal(true);
+  private products = inject(Product);
+
+  ngOnInit(): void {
+    this.products.getCategories().subscribe({
+      next: list => { this.categories.set(list); this.loading.set(false); },
+      error: () => { this.categories.set([]); this.loading.set(false); },
+    });
+  }
 }
