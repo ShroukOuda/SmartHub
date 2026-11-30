@@ -3,9 +3,8 @@
     <h3 class="filters__label">Category</h3>
     @for (cat of categories; track cat.id) {
         <label class="filters__option">
-        <input type="checkbox" [value]="cat.slug" [checked]="isCategorySelected(cat.slug)" (change)="toggleCategory(cat.slug)" />
+        <input type="checkbox" [checked]="filters.categoryId === cat.id" (change)="toggleCategory(cat.id)" />
         {{ cat.name }}
-        <span class="filters__option-count">{{ cat.productCount }}</span>
         </label>
     }
     </div>
@@ -21,10 +20,10 @@
     <div class="filters__divider"></div>
     <div class="filters__group">
     <h3 class="filters__label">Brand</h3>
-    @for (brand of brands; track brand) {
+    @for (brand of brands; track brand.id) {
         <label class="filters__option">
-        <input type="checkbox" [value]="brand" [checked]="isBrandSelected(brand)" (change)="toggleBrand(brand)" />
-        {{ brand }}
+        <input type="checkbox" [checked]="filters.brandId === brand.id" (change)="toggleBrand(brand.id)" />
+        {{ brand.name }}
         </label>
     }
     </div>
