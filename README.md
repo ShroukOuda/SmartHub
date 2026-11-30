@@ -136,3 +136,27 @@ This project is private and for educational purposes.
 ---
 
 Built with ❤️ using Angular
+
+## Architecture & API integration
+
+The app is a standalone-components Angular app (no NgModules) organized as:
+
+- `src/app/core` — app-wide building blocks: `ApiClient` (unwraps the API's `{ Success, Message, Data }` envelope), the `authInterceptor` (JWT attach, guest-cart `X-Cart-Token` header, one-shot refresh on 401), `Auth`, guards, models and DTO mappers.
+- `src/app/features/<area>` — one folder per feature (home, products, cart, checkout, user, contact, about, static), each with `pages/`, `components/`, `services/`, `models/` and its own lazy-loaded `routes.ts`.
+- `src/app/shared` — reusable components (product card, star rating, search bar, not-found), pipes and directives.
+- `src/app/layouts` — header and footer.
+
+Every component keeps its template and styles in separate `.html` / `.css` files.
+
+### Talking to the API
+
+All data comes from the deployed ECommerce API (`https://smarthub.runasp.net/api/v1`, see `src/environments/`):
+
+- **Catalog**: products list (server-side search / category / brand / price filters, sorting, pagination), product details, similar products, categories, brands and the homepage endpoint.
+- **Auth**: register (with email confirmation) and login against JWT access + refresh tokens; the interceptor refreshes once on 401.
+- **Cart**: guest cart sessions via `POST /cart/session` + `X-Cart-Token` header; local-first UI with background sync, claimed into the account on login.
+- **Orders / checkout**: shipping address is saved, then the order is created from the server cart. Checkout requires sign-in.
+- **Wishlist & reviews**: wishlist add/remove/list; product reviews are read from the API.
+- Loading skeletons, retry-on-error and empty states cover the case where the API is unavailable.
+
+To run against a local backend, edit `apiUrl` / `apiOrigin` in `src/environments/environment.ts` and add the origin to the API's CORS settings.

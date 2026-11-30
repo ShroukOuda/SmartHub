@@ -1,19 +1,21 @@
+// UI-facing product view model. Mapped from the API DTOs (see core/models/mappers.ts).
 export interface IProduct {
-  id: number;
+  id: string;
   name: string;
-  price: number;
-  originalPrice?: number;
+  price: number;           // effective price (sale price when on sale)
+  originalPrice?: number;  // base price, present when on sale
   description: string;
-  shortDescription: string;
-  category: string;
+  category: string;        // category name for display
   brand: string;
   images: string[];
   thumbnail: string;
-  rating: number;
-  reviewCount: number;
+  rating: number;          // 0-5 average; 0 means no ratings yet
   stock: number;
-  tags: string[];
   isNew?: boolean;
   isFeatured?: boolean;
-  discount?: number;
+  isHotDeal?: boolean;
+  isBestSeller?: boolean;
+  isTopRated?: boolean;
+  discount?: number;       // percentage
+  sku?: string;
 }

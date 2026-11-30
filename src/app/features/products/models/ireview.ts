@@ -1,5 +1,5 @@
 export interface IReview {
-  id: number;
+  id: string;
   author: string;
   rating: number;
   date: string;

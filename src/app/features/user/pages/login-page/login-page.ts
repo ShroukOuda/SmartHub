@@ -1,8 +1,9 @@
 import { Component, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { Auth } from '../../../../core/services/auth';
+import { Cart } from '../../../cart/services/cart';
 
 @Component({
   selector: 'app-login-page',
@@ -12,18 +13,39 @@ import { Auth } from '../../../../core/services/auth';
 })
 export class LoginPage {
   error = signal('');
+  info = signal('');
+  loading = signal(false);
+
   private fb = inject(FormBuilder);
   private auth = inject(Auth);
+  private cart = inject(Cart);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+
   form = this.fb.group({
-  email:    ['', [Validators.required, Validators.email]],
-  password: ['', Validators.required]
+    email:    ['', [Validators.required, Validators.email]],
+    password: ['', Validators.required]
   });
-  onSubmit(): void {
-  if (this.form.valid) {
-    const ok = this.auth.login(this.form.value.email!, this.form.value.password!);
-    if (ok) this.router.navigate(['/']); else this.error.set('Invalid credentials.');
-  }
+
+  constructor() {
+    if (this.route.snapshot.queryParamMap.get('registered')) {
+      this.info.set('Account created. Confirm your email if asked, then sign in.');
+    }
   }
 
+  onSubmit(): void {
+    if (this.form.invalid) return;
+    this.loading.set(true);
+    this.error.set('');
+    this.auth.login(this.form.value.email!, this.form.value.password!).subscribe({
+      next: () => {
+        this.cart.claim();
+        this.router.navigate(['/']);
+      },
+      error: err => {
+        this.loading.set(false);
+        this.error.set(err.message || 'Sign in failed. Check your credentials.');
+      },
+    });
+  }
 }

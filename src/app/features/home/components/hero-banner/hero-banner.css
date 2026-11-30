@@ -25,3 +25,7 @@
 .hero__floating-card p:last-child { color: var(--text); font-weight: 600; }
 .hero__floating-card--1 { bottom: 80px; left: -20px; }
 .hero__floating-card--2 { top: 60px; right: -20px; }
+.hero {
+  background: linear-gradient(135deg, var(--primary-light) 0%, var(--bg) 55%, var(--accent-light) 100%);
+  border-radius: var(--radius-lg);
+}

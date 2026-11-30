@@ -6,12 +6,20 @@
         <img [src]="user.avatar" [alt]="user.name" class="profile-page__avatar" />
         <p class="profile-page__name">{{ user.name }}</p>
         <p class="profile-page__email-display">{{ user.email }}</p>
+        @if (user.roles.length) {
+            <p class="profile-page__roles">{{ user.roles.join(', ') }}</p>
+        }
         </div>
-        <form [formGroup]="form" (ngSubmit)="save()" class="auth-form">
-        <div class="field"><label>Full Name</label><input formControlName="name" /></div>
-        <div class="field"><label>Email</label><input formControlName="email" type="email" /></div>
-        <button type="submit" class="auth-form__btn">Save Changes</button>
-        </form>
+        <div class="profile-page__links">
+        <a routerLink="/user/orders" class="card profile-page__link-card">
+            <h3>Orders</h3>
+            <p>Track and review your past orders.</p>
+        </a>
+        <a routerLink="/user/wishlist" class="card profile-page__link-card">
+            <h3>Wishlist</h3>
+            <p>Products you saved for later.</p>
+        </a>
+        </div>
     </div>
     }
 </div>

@@ -6,16 +6,24 @@
     </div>
     <a routerLink="/products" class="btn-ghost">View all →</a>
     </div>
+    @if (loading()) {
     <div class="categories__grid">
-    @for (cat of categories; track cat.id) {
-        <a [routerLink]="['/products']" [queryParams]="{category: cat.slug}" class="cat-card">
+    @for (s of [1,2,3,4,5,6]; track s) {
+        <div class="skeleton" style="height:76px;border-radius:12px;"></div>
+    }
+    </div>
+    } @else if (categories().length > 0) {
+    <div class="categories__grid">
+    @for (cat of categories(); track cat.id) {
+        <a [routerLink]="['/products']" [queryParams]="{categoryId: cat.id}" class="cat-card">
         <span class="cat-card__icon">{{ cat.icon }}</span>
         <div class="cat-card__body">
             <span class="cat-card__name">{{ cat.name }}</span>
-            <span class="cat-card__count">{{ cat.productCount }} products</span>
+            <span class="cat-card__count">{{ cat.description }}</span>
         </div>
         <svg class="cat-card__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </a>
     }
     </div>
+    }
 </section>

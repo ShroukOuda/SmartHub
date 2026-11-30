@@ -1,10 +1,15 @@
+// Sort values match the API's ProductSortBy enum (serialized as strings).
+export type ProductSort =
+  | 'Newest' | 'Oldest' | 'PriceAsc' | 'PriceDesc'
+  | 'Rating' | 'BestSeller' | 'NameAsc' | 'NameDesc';
+
 export interface IProductFilters {
-  category?: string;
-  categories?: string[];
+  search?: string;
+  categoryId?: string;
+  brandId?: string;
   minPrice?: number;
   maxPrice?: number;
-  search?: string;
-  sort?: 'price-asc' | 'price-desc' | 'rating' | 'newest';
-  brand?: string;
-  brands?: string[];
+  sort?: ProductSort;
+  pageNumber?: number;
+  pageSize?: number;
 }

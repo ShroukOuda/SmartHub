@@ -1,6 +1,6 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { StaticProducts } from '../../../../core/services/static-products';
+import { Product } from '../../services/product';
 import { IProduct } from '../../../../core/models/iproduct';
 import { ProductCard } from '../../../../shared/components/product-card/product-card';
 
@@ -10,16 +10,16 @@ import { ProductCard } from '../../../../shared/components/product-card/product-
   templateUrl: './related-products.html',
   styleUrl: './related-products.css',
 })
-export class RelatedProducts  implements OnChanges {
-   @Input({ required: true }) product!: IProduct;
+export class RelatedProducts implements OnChanges {
+  @Input({ required: true }) product!: IProduct;
   related: IProduct[] = [];
 
-  constructor(private products: StaticProducts) {}
+  private products = inject(Product);
 
   ngOnChanges(): void {
-    this.related = this.products.getProductsByCategory(this.product.category)
-      .filter(p => p.id !== this.product.id)
-      .slice(0, 4);
+    this.products.getSimilar(this.product.id).subscribe({
+      next: list => { this.related = list.filter(p => p.id !== this.product.id).slice(0, 4); },
+      error: () => { this.related = []; },
+    });
   }
-
 }

@@ -1,52 +1,74 @@
-import { Injectable } from '@angular/core';
-import { StaticProducts } from '../../../core/services/static-products';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { ApiClient } from '../../../core/services/api-client';
+import { PaginatedResult } from '../../../core/models/api-response';
 import { IProduct } from '../../../core/models/iproduct';
+import { ICategory } from '../../../core/models/icategory';
+import { IBrand } from '../../../core/models/ibrand';
+import {
+  GetProductsDTO,
+  GetProductDetailsDTO,
+  GetCategoryDTO,
+  GetBrandDTO,
+  GetReviewDTO,
+} from '../../../core/models/api-dtos';
+import {
+  mapProductListItem,
+  mapProductDetails,
+  mapCategory,
+  mapBrand,
+} from '../../../core/models/mappers';
 import { IProductFilters } from '../models/iproduct-filters';
-
-
+import { IReview } from '../models/ireview';
 
 @Injectable({ providedIn: 'root' })
 export class Product {
-  constructor(private staticProducts: StaticProducts) {}
+  private api = inject(ApiClient);
 
-  getFiltered(filters: IProductFilters): IProduct[] {
-    let products = this.staticProducts.getProducts();
-
-    // Support both single category and multiple categories
-    if (filters.categories?.length)
-      products = products.filter(p => filters.categories!.includes(p.category));
-    else if (filters.category)
-      products = products.filter(p => p.category === filters.category);
-
-    // Support both single brand and multiple brands
-    if (filters.brands?.length)
-      products = products.filter(p => filters.brands!.includes(p.brand));
-    else if (filters.brand)
-      products = products.filter(p => p.brand === filters.brand);
-
-    if (filters.search) {
-      const q = filters.search.toLowerCase();
-      products = products.filter(p =>
-        p.name.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q) ||
-        p.tags.some(t => t.includes(q))
-      );
-    }
-    if (filters.minPrice !== undefined)
-      products = products.filter(p => p.price >= filters.minPrice!);
-    if (filters.maxPrice !== undefined)
-      products = products.filter(p => p.price <= filters.maxPrice!);
-
-    switch (filters.sort) {
-      case 'price-asc':  products = [...products].sort((a,b) => a.price - b.price); break;
-      case 'price-desc': products = [...products].sort((a,b) => b.price - a.price); break;
-      case 'rating':     products = [...products].sort((a,b) => b.rating - a.rating); break;
-      case 'newest':     products = [...products].filter(p => p.isNew); break;
-    }
-    return products;
+  getFiltered(filters: IProductFilters): Observable<PaginatedResult<IProduct>> {
+    return this.api
+      .get<PaginatedResult<GetProductsDTO>>('/products', {
+        Search: filters.search,
+        CategoryId: filters.categoryId,
+        BrandId: filters.brandId,
+        MinPrice: filters.minPrice,
+        MaxPrice: filters.maxPrice,
+        SortBy: filters.sort ?? 'Newest',
+        PageNumber: filters.pageNumber ?? 1,
+        PageSize: filters.pageSize ?? 12,
+      })
+      .pipe(map(result => ({ ...result, Items: result.Items.map(mapProductListItem) })));
   }
 
-  getProductById(id: number) { return this.staticProducts.getProductById(id); }
-  getCategories()            { return this.staticProducts.getCategories(); }
-  getBrands(): string[]      { return [...new Set(this.staticProducts.getProducts().map(p => p.brand))]; }
+  getProductById(id: string): Observable<IProduct> {
+    return this.api.get<GetProductDetailsDTO>(`/products/${id}`).pipe(map(mapProductDetails));
+  }
+
+  getSimilar(id: string, count = 4): Observable<IProduct[]> {
+    return this.api
+      .get<PaginatedResult<GetProductsDTO>>(`/products/${id}/similar`, { PageNumber: 1, PageSize: count })
+      .pipe(map(result => result.Items.map(mapProductListItem)));
+  }
+
+  getCategories(): Observable<ICategory[]> {
+    return this.api.get<GetCategoryDTO[]>('/categories').pipe(map(list => list.map(mapCategory)));
+  }
+
+  getBrands(): Observable<IBrand[]> {
+    return this.api.get<GetBrandDTO[]>('/brands').pipe(map(list => list.map(mapBrand)));
+  }
+
+  getReviews(productId: string): Observable<IReview[]> {
+    return this.api.get<GetReviewDTO[]>(`/reviews/product/${productId}`).pipe(
+      map(list =>
+        list.map(r => ({
+          id: r.Id,
+          author: r.IsVerifiedPurchase ? 'Verified buyer' : 'Customer',
+          rating: r.Rating,
+          date: r.CreatedAt,
+          text: r.Title,
+        })),
+      ),
+    );
+  }
 }

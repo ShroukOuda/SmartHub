@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IShippingInfo, IPaymentInfo } from '../../models/iorder';
+import { IAddressInput } from '../../models/iorder';
 import { Cart } from '../../../cart/services/cart';
 
 @Component({
@@ -11,8 +11,8 @@ import { Cart } from '../../../cart/services/cart';
   styleUrls: ['./order-review.css']
 })
 export class OrderReview {
-  @Input({ required: true }) shipping!: IShippingInfo;
-  @Input({ required: true }) payment!: IPaymentInfo;
+  @Input({ required: true }) shipping!: IAddressInput;
+  @Input() placing = false;
   @Output() confirmed = new EventEmitter<void>();
   @Output() back = new EventEmitter<void>();
   constructor(public cart: Cart) {}

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IProductFilters } from '../../models/iproduct-filters';
 import { ICategory } from '../../../../core/models/icategory';
+import { IBrand } from '../../../../core/models/ibrand';
 
 @Component({
   selector: 'app-product-filters',
@@ -13,41 +14,23 @@ import { ICategory } from '../../../../core/models/icategory';
 export class ProductFilters {
   @Input() filters: IProductFilters = {};
   @Input() categories: ICategory[] = [];
-  @Input() brands: string[] = [];
+  @Input() brands: IBrand[] = [];
   @Output() filtersChange = new EventEmitter<IProductFilters>();
 
-  // Category multi-select
-  isCategorySelected(slug: string): boolean {
-    return this.filters.categories?.includes(slug) ?? false;
+  // The API filters by a single category / brand, so toggles behave like radios.
+  toggleCategory(id: string) {
+    this.emit({ categoryId: this.filters.categoryId === id ? undefined : id });
   }
 
-  toggleCategory(slug: string) {
-    const current = this.filters.categories ?? [];
-    const updated = current.includes(slug)
-      ? current.filter(c => c !== slug)
-      : [...current, slug];
-    this.emit({ categories: updated.length ? updated : undefined });
-  }
-
-  // Brand multi-select
-  isBrandSelected(brand: string): boolean {
-    return this.filters.brands?.includes(brand) ?? false;
-  }
-
-  toggleBrand(brand: string) {
-    const current = this.filters.brands ?? [];
-    const updated = current.includes(brand)
-      ? current.filter(b => b !== brand)
-      : [...current, brand];
-    this.emit({ brands: updated.length ? updated : undefined });
+  toggleBrand(id: string) {
+    this.emit({ brandId: this.filters.brandId === id ? undefined : id });
   }
 
   setMin(v: number) { this.emit({ minPrice: v || undefined }); }
   setMax(v: number) { this.emit({ maxPrice: v || undefined }); }
-  reset() { this.filtersChange.emit({}); }
-  private emit(patch: Partial<IProductFilters>) { this.filtersChange.emit({ ...this.filters, ...patch }); }
+  reset() { this.filtersChange.emit({ search: this.filters.search }); }
+
+  private emit(patch: Partial<IProductFilters>) {
+    this.filtersChange.emit({ ...this.filters, ...patch });
+  }
 }
-
-
-
-

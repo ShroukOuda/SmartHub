@@ -2,11 +2,19 @@
     <div class="auth-card">
     <h1 class="auth-card__title">Create account</h1>
     <p class="auth-card__sub">Already have one? <a routerLink="/user/login">Sign in →</a></p>
+    @if (error()) { <div class="auth-card__error">{{ error() }}</div> }
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="auth-form">
-        <div class="field"><label>Full Name</label><input formControlName="name" placeholder="Jane Smith" /></div>
+        <div class="checkout-form__row">
+        <div class="field"><label>First name</label><input formControlName="firstName" placeholder="Jane" /></div>
+        <div class="field"><label>Last name</label><input formControlName="lastName" placeholder="Smith" /></div>
+        </div>
+        <div class="field"><label>Username</label><input formControlName="userName" placeholder="janesmith" /></div>
         <div class="field"><label>Email</label><input formControlName="email" type="email" placeholder="you@example.com" /></div>
         <div class="field"><label>Password</label><input formControlName="password" type="password" placeholder="Min 8 characters" /></div>
-        <button type="submit" class="auth-form__btn" [disabled]="form.invalid">Create Account</button>
+        <div class="field"><label>Confirm password</label><input formControlName="confirmPassword" type="password" placeholder="Repeat password" /></div>
+        <button type="submit" class="auth-form__btn" [disabled]="form.invalid || loading()">
+        {{ loading() ? 'Creating account…' : 'Create Account' }}
+        </button>
     </form>
     </div>
 </div>

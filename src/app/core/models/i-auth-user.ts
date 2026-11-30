@@ -1,6 +1,7 @@
 export interface IAuthUser {
-  id: number;
+  id: string;
   name: string;
   email: string;
   avatar?: string;
+  roles: string[];
 }

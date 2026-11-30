@@ -25,3 +25,15 @@
 .product-detail__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
 .tag { padding: 4px 12px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 20px; font-size: 12px; color: var(--text-secondary); }
 .product-detail__lower { max-width: 860px; }
+.product-detail__actions { display: flex; gap: 10px; align-items: stretch; }
+.product-detail__actions .product-detail__add-btn { flex: 1; }
+.product-detail__wish-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 48px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text-secondary); cursor: pointer; transition: all .2s;
+}
+.product-detail__wish-btn:hover { color: var(--danger); border-color: var(--danger); }
+.product-detail__error {
+  max-width: 480px; margin: 80px auto; text-align: center;
+  display: flex; flex-direction: column; gap: 16px; align-items: center;
+}

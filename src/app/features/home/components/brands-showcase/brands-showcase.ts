@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { Product } from '../../../products/services/product';
+import { IBrand } from '../../../../core/models/ibrand';
 
 @Component({
   selector: 'app-brands-showcase',
@@ -6,7 +8,14 @@ import { Component } from '@angular/core';
   templateUrl: './brands-showcase.html',
   styleUrl: './brands-showcase.css',
 })
-export class BrandsShowcase {
-  brands = ['Apple', 'Samsung', 'Sony', 'Microsoft', 'Google', 'Logitech', 'Bose'];
-}
+export class BrandsShowcase implements OnInit {
+  brands = signal<IBrand[]>([]);
+  private products = inject(Product);
 
+  ngOnInit(): void {
+    this.products.getBrands().subscribe({
+      next: list => this.brands.set(list),
+      error: () => this.brands.set([]),
+    });
+  }
+}
