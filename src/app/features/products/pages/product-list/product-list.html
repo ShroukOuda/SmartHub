@@ -2,8 +2,8 @@
   <div class="product-list-page__header">
     <h1 class="product-list-page__title">All Products</h1>
     <div class="product-list-page__toolbar">
-      <span class="product-list-page__count">{{ products().length }} products</span>
-      <app-product-sorting [value]="sort()" (valueChange)="onSortChange($event)" />
+      <span class="product-list-page__count">{{ totalCount() }} products</span>
+      <app-product-sorting [value]="filters().sort ?? 'Newest'" (valueChange)="onSortChange($event)" />
     </div>
   </div>
 
@@ -11,13 +11,26 @@
     <aside class="product-list-page__sidebar">
       <app-product-filters
         [filters]="filters()"
-        [categories]="categories"
-        [brands]="brands"
+        [categories]="categories()"
+        [brands]="brands()"
         (filtersChange)="onFiltersChange($event)" />
     </aside>
 
     <main class="product-list-page__grid">
-      @if (products().length === 0) {
+      @if (loading()) {
+        @for (s of skeletons; track $index) {
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-card__img"></div>
+            <div class="skeleton skeleton-card__line"></div>
+            <div class="skeleton skeleton-card__line skeleton-card__line--short"></div>
+          </div>
+        }
+      } @else if (error()) {
+        <div class="product-list-page__empty">
+          <p>{{ error() }}</p>
+          <button class="btn-primary" (click)="load()">Retry</button>
+        </div>
+      } @else if (products().length === 0) {
         <div class="product-list-page__empty">
           <p>No products match your filters.</p>
         </div>
@@ -28,4 +41,14 @@
       }
     </main>
   </div>
+
+  @if (!loading() && !error() && totalPages() > 1) {
+    <nav class="pagination" aria-label="Pages">
+      <button class="pagination__btn" [disabled]="pageNumber() === 1" (click)="goToPage(pageNumber() - 1)">← Prev</button>
+      @for (p of pages(); track p) {
+        <button class="pagination__btn" [class.pagination__btn--active]="p === pageNumber()" (click)="goToPage(p)">{{ p }}</button>
+      }
+      <button class="pagination__btn" [disabled]="pageNumber() === totalPages()" (click)="goToPage(pageNumber() + 1)">Next →</button>
+    </nav>
+  }
 </div>
