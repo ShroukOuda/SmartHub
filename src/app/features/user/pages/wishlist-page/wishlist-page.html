@@ -1,4 +1,22 @@
 <div class="wishlist-page">
     <h1>Wishlist</h1>
+    @if (loading()) {
+    <p>Loading your wishlist…</p>
+    } @else if (error()) {
+    <p>{{ error() }}</p>
+    } @else if (items().length === 0) {
     <p>Your saved items will appear here. <a routerLink="/products">Continue shopping →</a></p>
+    } @else {
+    <div class="wishlist-list">
+        @for (item of items(); track item.Id) {
+        <div class="wishlist-row card">
+            <a [routerLink]="['/products', item.ProductId]" class="wishlist-row__name">{{ item.ProductName }}</a>
+            <span class="wishlist-row__date">Saved {{ item.CreatedAt | date:'mediumDate' }}</span>
+            <button class="wishlist-row__remove" (click)="remove(item.Id)" aria-label="Remove">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+        }
+    </div>
+    }
 </div>
