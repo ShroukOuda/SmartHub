@@ -16,3 +16,9 @@
 .product-card__original { font-size: 13px; color: var(--text-muted); text-decoration: line-through; }
 .product-card__cta { margin: 0 14px 14px; padding: 10px; background: var(--primary); color: var(--primary-fg); border: none; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .product-card__cta:hover { background: var(--primary-hover); }
+.product-card { transition: transform .18s ease, box-shadow .18s ease; }
+.product-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+.product-card__image { transition: transform .3s ease; }
+.product-card:hover .product-card__image { transform: scale(1.04); }
+.product-card__badge--out { background: var(--text-muted); color: #fff; }
+.product-card__cta:disabled { opacity: .5; cursor: default; }

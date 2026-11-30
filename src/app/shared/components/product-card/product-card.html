@@ -8,12 +8,16 @@
       @if (product.discount) {
         <span class="product-card__badge product-card__badge--sale">-{{ product.discount }}%</span>
       }
+      @if (product.stock === 0) {
+        <span class="product-card__badge product-card__badge--out">Out of stock</span>
+      }
     </div>
     <div class="product-card__body">
       <p class="product-card__brand">{{ product.brand }}</p>
       <h3 class="product-card__name">{{ product.name }}</h3>
-      <app-star-rating [rating]="product.rating" size="sm" />
-      <p class="product-card__reviews">{{ product.reviewCount }} reviews</p>
+      @if (product.rating > 0) {
+        <app-star-rating [rating]="product.rating" size="sm" />
+      }
       <div class="product-card__pricing">
         <span class="product-card__price">${{ product.price }}</span>
         @if (product.originalPrice) {
@@ -22,10 +26,10 @@
       </div>
     </div>
   </a>
-  <button class="product-card__cta" (click)="addToCart($event)">
+  <button class="product-card__cta" (click)="addToCart($event)" [disabled]="product.stock === 0">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>
     </svg>
-    Add to Cart
+    {{ product.stock === 0 ? 'Out of Stock' : 'Add to Cart' }}
   </button>
 </article>
