@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SmartHub — Your Tech Destination</title>
+  <base href="/">
+  <!-- Content Security Policy (Phase 1b). Limits where scripts, styles, fonts,
+       images and API calls may come from, which reduces the impact of an XSS
+       bug. style-src needs 'unsafe-inline' for Angular component styles.
+       img-src allows any https host because product images come from the API.
+       NOTE: frame-ancestors and report-uri are ignored in a <meta> tag; send a
+       CSP header from the host (and X-Frame-Options) for those. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://smarthub.runasp.net; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SmartHub — the smartest place to shop for tech, gadgets, and more.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>
