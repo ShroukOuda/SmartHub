@@ -160,3 +160,142 @@ All data comes from the deployed ECommerce API (`https://smarthub.runasp.net/api
 - Loading skeletons, retry-on-error and empty states cover the case where the API is unavailable.
 
 To run against a local backend, edit `apiUrl` / `apiOrigin` in `src/environments/environment.ts` and add the origin to the API's CORS settings.
+
+## 🔒 Security (Phase 1 — auth hardening)
+
+Phase 1 hardened the auth lifecycle without changing the backend contract.
+It does **not** make the app fully secure — see the limitations below.
+
+### Authentication architecture
+
+- Login (`POST /auth/login`) returns an access token, a refresh token and
+  the user. `Auth.applyAuthResult()` normalizes the response first
+  (PascalCase **or** camelCase keys) and refuses to store a partial session:
+  if the access token, refresh token, user id or email is missing, login
+  fails with `Invalid authentication response.` and nothing is stored.
+- The API is inconsistent about envelope casing: catalog endpoints observed
+  live return camelCase `{data, success, message, errors}`, while the auth
+  login error observed live returns PascalCase
+  `{Details, StatusCode, Message, Data}`. `ApiClient` accepts both shapes
+  (see `src/app/core/services/api-client.ts`).
+- All HTTP goes through `ApiClient`; no component calls `HttpClient`
+  directly. One functional interceptor (`authInterceptor`,
+  `src/app/core/interceptors/auth.interceptor.ts`) attaches tokens and
+  handles 401s.
+
+### Token lifecycle
+
+- Access and refresh tokens are stored in `localStorage`
+  (`smarthub_access_token`, `smarthub_refresh_token`) together with their
+  expiry timestamps (`smarthub_access_token_expires_at`,
+  `smarthub_refresh_token_expires_at`, read from
+  `AccessTokenExpiresAt` / `RefreshTokenExpiresAt` when the backend sends
+  them). An unknown expiry never blocks a request — the backend is the
+  authority on whether a token is valid; expiry is only used to avoid
+  pointless refresh attempts and to gate the UI.
+- **Refresh is single-flight.** Concurrent 401s share one in-flight
+  `POST /auth/refresh` (`shareReplay(1)`); a successful refresh retries
+  each failed request exactly once, with the new token (the
+  `AUTH_RETRY` context flag prevents loops). If the refresh fails, or no
+  unexpired refresh token exists, the session is cleared and the original
+  401 is re-thrown — the interceptor never retries a refresh endpoint
+  itself.
+- **Logout is idempotent.** The session is cleared and the user is sent to
+  `/` immediately; the `POST /auth/logout` call is best-effort in the
+  background. A second logout while one is in flight is ignored, and a
+  backend logout failure no longer leaves the user apparently signed in.
+  (Logout is local-only unless the backend revokes the refresh token —
+  see `docs/backend-cookie-auth-proposal.md`.)
+
+### Trusted-origin token protection
+
+Tokens are attached **only** to requests whose origin exactly equals
+`environment.apiOrigin` (`https://smarthub.runasp.net`, both dev and prod).
+The check (`src/app/core/security/trusted-origin.ts`) parses the URL with
+`new URL()` and compares `origin` — never substring matching, so
+`https://smarthub.runasp.net.evil.example/...` and
+`https://evil.example/?x=smarthub.runasp.net` never receive a token.
+The JWT is never sent to `/auth/*` endpoints, and never overrides an
+explicitly set `Authorization` header.
+
+### Guest cart
+
+- A guest session (`POST /cart/session`) returns a cart id and guest token,
+  stored in `localStorage` with its `ExpiresAt`. An expired guest session
+  is dropped and a fresh one created; `Cart.clear()` now removes the cart
+  id, guest token and expiry.
+- The guest token (`X-Cart-Token`) is sent only to trusted `/cart` URLs,
+  never to `/cart/session` itself.
+- **Claim requires both tokens** (per the API's Swagger spec):
+  `POST /cart/{id}/claim` sends `Authorization: Bearer <JWT>` **and**
+  `X-Cart-Token`. Login chains the claim before navigating
+  (`switchMap(() => cart.claim())`); a failed claim never blocks sign-in.
+
+### Route guards and return URLs
+
+- `authGuard` trusts `Auth.hasValidSession()` (user + both tokens +
+  refresh not known-expired) instead of the raw `localStorage` user
+  object, and clears a stale session before redirecting to `/user/login`.
+- The requested URL is preserved as a `returnUrl` query param, but only
+  after validation (`src/app/core/security/return-url.ts`): it must be a
+  single-`/` relative path — absolute URLs, `//`, backslashes, `://`,
+  CR/LF and `/user/login` itself are rejected, so the login page can never
+  be used as an open-redirect hop.
+
+### Required backend configuration
+
+- CORS must allow the frontend origin. A preflight to `/auth/login` from
+  `http://localhost:4200` currently returns
+  `Access-Control-Allow-Origin: http://localhost:4200` with **no**
+  `Access-Control-Allow-Credentials` — so cookie-based auth is not
+  possible until the backend changes (see the proposal below).
+- The backend must remain the authority on token validity, wishlist
+  ownership (the frontend still sends a client `UserId` in
+  `AddWishlistDTO` — the backend must ignore/validate it) and order
+  ownership.
+
+### CSRF / CORS requirements
+
+- Phase 1 keeps the existing Bearer-token (no-cookie) flow, so there is no
+  CSRF token to manage — but also no cookie-based protection. If the
+  backend adopts the cookie proposal, it must add CSRF protection and
+  `AllowCredentials` with an explicit origin (never `*`).
+
+### Known security limitations (not fixed in Phase 1)
+
+- **Tokens in `localStorage` are exposed to XSS.** Any script that runs
+  in the page origin (e.g. via a compromised dependency) can read them.
+  Mitigation requires the backend change in
+  `docs/backend-cookie-auth-proposal.md` (HttpOnly refresh cookie);
+  the frontend deliberately does not pretend `sessionStorage` or a
+  half-finished cookie flow fixes this.
+- **Guest token persistence contradicts the API guidance.** Swagger says
+  of the guest token: "Do not share or persist this token." The frontend
+  still persists it in `localStorage` so a guest cart survives a reload;
+  the backend should treat guest tokens as short-lived and single-purpose.
+- **Auth success shape is unverified live.** The login success payload
+  was never observed with a real account (no test credentials were used);
+  parsing is case-tolerant, but confirm it against a real login.
+- **No Content Security Policy** is served by the backend (it does send
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `X-XSS-Protection: 1; mode=block`).
+- **PII leaves the page:** avatar URLs are built via DiceBear with the
+  user's name/email as the seed, and the contact form logs
+  name/email/message with `console.log`.
+- `isAdmin` is computed but no guard uses it; there is no admin area.
+
+### Running the tests
+
+```bash
+npm test   # Karma + Jasmine, headless Chrome (see karma.conf.js)
+```
+
+`karma.conf.js` uses `CHROME_BIN` when set; otherwise it looks for a
+Chrome-for-Testing binary under `../.cache/chrome-for-testing/` (this
+workspace's setup — the bundled Chromium in this environment refuses to
+start for Karma). On a normal dev machine, system Chrome on `PATH` is
+used. The suite covers the trusted-origin helpers, return-URL validation,
+auth-result normalization, the interceptor (token attachment, retry-once,
+single-flight refresh), `Auth`, `ApiClient` envelope handling, the guard,
+and the cart claim/expiry behaviour, plus the pre-existing component
+specs.

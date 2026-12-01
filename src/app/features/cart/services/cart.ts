@@ -4,14 +4,23 @@ import { IProduct } from '../../../core/models/iproduct';
 import { ApiClient } from '../../../core/services/api-client';
 import { Notification } from '../../../core/services/notification';
 import { CartSessionDTO, GetCartDTO } from '../../../core/models/api-dtos';
+import { Observable, of, map, catchError } from 'rxjs';
 
 const ITEMS_KEY = 'smarthub_cart_items';
 const CART_ID_KEY = 'smarthub_cart_id';
 const CART_TOKEN_KEY = 'smarthub_cart_token';
+const CART_EXPIRES_KEY = 'smarthub_cart_token_expires_at';
 
 // Cart state is local-first so the UI never blocks on the network, and every
 // mutation is synced to the API guest-cart (X-Cart-Token) or the signed-in
 // user's cart in the background.
+//
+// Guest-token boundary (see the interceptor): the guest token is sent only
+// to trusted cart requests, never alongside a JWT except on claim, which
+// per Swagger requires BOTH tokens. The token is stored in localStorage
+// because the backend issues it as a bearer-style header token, not as a
+// cookie — Swagger explicitly says "Do not share or persist this token",
+// so this is a documented limitation, not a secure design. See README.
 @Injectable({ providedIn: 'root' })
 export class Cart {
   private api = inject(ApiClient);
@@ -28,6 +37,20 @@ export class Cart {
   private syncWarned = false;
 
   get cartId(): string | null { return localStorage.getItem(CART_ID_KEY); }
+  get guestToken(): string | null { return localStorage.getItem(CART_TOKEN_KEY); }
+
+  get guestSessionExpiresAt(): Date | null {
+    const raw = localStorage.getItem(CART_EXPIRES_KEY);
+    if (!raw) return null;
+    const parsed = Date.parse(raw);
+    return Number.isNaN(parsed) ? null : new Date(parsed);
+  }
+
+  /** True when a stored guest-session expiry exists and is already past. */
+  isGuestSessionExpired(now: Date = new Date()): boolean {
+    const expires = this.guestSessionExpiresAt;
+    return expires !== null && expires.getTime() <= now.getTime();
+  }
 
   private load(): ICartItem[] {
     try { return JSON.parse(localStorage.getItem(ITEMS_KEY) || '[]'); }
@@ -89,24 +112,50 @@ export class Cart {
   clear(): void {
     this._items.set([]);
     localStorage.removeItem(ITEMS_KEY);
+    // The cart is completed (order placed); its server id and guest token
+    // must not be reused for a new cart.
+    localStorage.removeItem(CART_ID_KEY);
+    localStorage.removeItem(CART_TOKEN_KEY);
+    localStorage.removeItem(CART_EXPIRES_KEY);
   }
 
   // Attach the anonymous cart to the user's account after login.
-  claim(): void {
+  // Returns an observable that always completes: a failed claim never
+  // blocks sign-in. The caller (login page) awaits it before navigating.
+  // The interceptor attaches BOTH the JWT and the guest token to this
+  // request, as Swagger requires for `/cart/{id}/claim`.
+  claim(): Observable<void> {
     const id = this.cartId;
-    if (!id) return;
-    this.api.post<unknown>(`/cart/${id}/claim`).subscribe({ error: () => void 0 });
+    if (!id) return of(void 0);
+    return this.api.post<unknown>(`/cart/${id}/claim`).pipe(
+      map(() => void 0),
+      catchError(() => of(void 0)),
+    );
   }
 
   // Creates a guest cart session once per browser; the token identifies the cart.
   private ensureSession(): Promise<void> {
-    if (this.cartId && localStorage.getItem(CART_TOKEN_KEY)) return Promise.resolve();
+    if (this.cartId && this.guestToken && !this.isGuestSessionExpired()) {
+      return Promise.resolve();
+    }
+    // Stale session (missing token or past expiry): drop it so a fresh
+    // session is created instead of retrying a dead cart id forever.
+    if (this.cartId && (!this.guestToken || this.isGuestSessionExpired())) {
+      localStorage.removeItem(CART_ID_KEY);
+      localStorage.removeItem(CART_TOKEN_KEY);
+      localStorage.removeItem(CART_EXPIRES_KEY);
+    }
     if (this.sessionPromise) return this.sessionPromise;
     this.sessionPromise = new Promise((resolve, reject) => {
       this.api.post<CartSessionDTO>('/cart/session').subscribe({
         next: session => {
           localStorage.setItem(CART_ID_KEY, session.CartId);
           if (session.GuestToken) localStorage.setItem(CART_TOKEN_KEY, session.GuestToken);
+          const record = session as unknown as Record<string, unknown>;
+          const expires = record['ExpiresAt'] ?? record['expiresAt'];
+          if (typeof expires === 'string' && expires.length > 0) {
+            localStorage.setItem(CART_EXPIRES_KEY, expires);
+          }
           resolve();
         },
         error: err => {
