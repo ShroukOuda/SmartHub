@@ -177,4 +177,96 @@ describe('Auth', () => {
     expect(auth.isRefreshTokenExpired()).toBeTrue();
     expect(auth.hasValidSession()).toBeFalse();
   });
+
+  // ---- Phase 1b ----
+  function seedSession(): void {
+    localStorage.setItem('smarthub_refresh_token', 'refresh-1');
+    localStorage.setItem('smarthub_access_token', 'access-1');
+    localStorage.setItem(
+      'smarthub_auth_user',
+      JSON.stringify({ id: 'u-1', name: 'T', email: 't@example.com', roles: [] }),
+    );
+  }
+
+  it('keeps the session when refresh fails with a network error or a 5xx/429 (transient)', () => {
+    for (const status of [0, 500, 503, 429]) {
+      seedSession();
+      const results: boolean[] = [];
+      auth.refreshShared().subscribe((v) => results.push(v));
+      const req = httpMock.expectOne(`${API}/auth/refresh`);
+      if (status === 0) req.error(new ProgressEvent('error'));
+      else req.flush({}, { status, statusText: 'x' });
+      expect(results).toEqual([false]);
+      expect(localStorage.getItem('smarthub_refresh_token')).toBe('refresh-1');
+    }
+  });
+
+  it('clears the session when the backend rejects the refresh token (400/401/403/404)', () => {
+    for (const status of [400, 401, 403, 404]) {
+      seedSession();
+      auth.refreshShared().subscribe();
+      httpMock.expectOne(`${API}/auth/refresh`).flush({}, { status, statusText: 'x' });
+      expect(localStorage.getItem('smarthub_refresh_token')).toBeNull();
+    }
+  });
+
+  it('isLoggedIn is false when a user object exists but tokens are missing', () => {
+    localStorage.setItem(
+      'smarthub_auth_user',
+      JSON.stringify({ id: 'u-1', name: 'T', email: 't@example.com', roles: [] }),
+    );
+    // New instance reads storage: user present, tokens absent.
+    const fresh = TestBed.runInInjectionContext(() => new Auth());
+    expect(fresh.currentUser()).not.toBeNull();
+    expect(fresh.isLoggedIn()).toBeFalse();
+  });
+
+  it('syncs with another tab: storage event after tokens are removed ends the session', () => {
+    seedSession();
+    const fresh = TestBed.runInInjectionContext(() => new Auth());
+    expect(fresh.isLoggedIn()).toBeTrue();
+    const ended = jasmine.createSpy('ended');
+    fresh.sessionEnded$.subscribe(ended);
+
+    localStorage.removeItem('smarthub_access_token');
+    localStorage.removeItem('smarthub_refresh_token');
+    localStorage.removeItem('smarthub_auth_user');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'smarthub_refresh_token' }));
+
+    expect(fresh.isLoggedIn()).toBeFalse();
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it('sessionEnded$ emits once on logout and not for an already-empty session', () => {
+    const ended = jasmine.createSpy('ended');
+    auth.sessionEnded$.subscribe(ended);
+    auth.clearSession(); // nothing to end
+    expect(ended).not.toHaveBeenCalled();
+    seedSession();
+    auth.logout();
+    httpMock.expectOne(`${API}/auth/logout`).flush({ success: true, data: null });
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it('expireSession sends the user to login with a safe returnUrl only from a protected page', () => {
+    const router = TestBed.inject(Router) as unknown as { url: string };
+    seedSession();
+    router.url = '/user/orders';
+    auth.expireSession();
+    expect(navigateSpy).toHaveBeenCalledWith(['/user/login'], { queryParams: { returnUrl: '/user/orders' } });
+
+    navigateSpy.calls.reset();
+    seedSession();
+    router.url = '/products';
+    auth.expireSession();
+    expect(navigateSpy).not.toHaveBeenCalled();
+    expect(auth.isLoggedIn()).toBeFalse();
+  });
+
+  it('does not store or send an avatar URL built from the user name or email', () => {
+    auth.login('shrouk@example.com', 'secret').subscribe();
+    httpMock.expectOne(`${API}/auth/login`).flush(loginBody());
+    expect(localStorage.getItem('smarthub_auth_user')).not.toContain('dicebear');
+    expect(auth.currentUser()?.avatar).toBeUndefined();
+  });
 });

@@ -1,10 +1,12 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, map, tap, catchError, of, finalize, shareReplay } from 'rxjs';
+import { Observable, Subject, map, tap, catchError, of, finalize, shareReplay } from 'rxjs';
 import { ApiClient } from './api-client';
 import { IAuthUser } from '../models/i-auth-user';
 import { AuthResultDTO } from '../models/api-dtos';
 import { normalizeAuthResult } from '../security/normalize-auth-result';
+import { getSafeReturnUrl } from '../security/return-url';
+import { ApiError } from '../models/api-response';
 
 const USER_KEY = 'smarthub_auth_user';
 const ACCESS_KEY = 'smarthub_access_token';
@@ -28,13 +30,49 @@ export class Auth {
 
   private _currentUser = signal<IAuthUser | null>(this.loadUser());
   readonly currentUser = this._currentUser.asReadonly();
-  readonly isLoggedIn = computed(() => this._currentUser() !== null);
+  /** Mirrors whether both tokens are present in storage (signals cannot watch localStorage). */
+  private _hasTokens = signal<boolean>(this.readHasTokens());
+  /**
+   * Signed-in only when the user object AND both tokens exist. A user object
+   * left in storage without tokens (tampered, partially cleared, cleared in
+   * another tab) does not count. UI gate only; the backend stays the authority.
+   */
+  readonly isLoggedIn = computed(() => this._currentUser() !== null && this._hasTokens());
   readonly isAdmin = computed(() => this._currentUser()?.roles.includes('Admin') ?? false);
 
   /** Single-flight refresh: concurrent callers share one POST, never many. */
+  /** Emits whenever a signed-in session ends (logout, rejected refresh, other tab). */
+  private readonly _sessionEnded = new Subject<void>();
+  readonly sessionEnded$ = this._sessionEnded.asObservable();
+
   private refreshInFlight$: Observable<boolean> | null = null;
   /** Single-flight logout: duplicate logout calls never fire a second POST. */
   private logoutInFlight = false;
+
+  constructor() {
+    // Cross-tab sync: another tab logging in/out/refreshing changes
+    // localStorage; keep this tab's state consistent with it.
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event) => this.onStorageEvent(event));
+    }
+  }
+
+  private readHasTokens(): boolean {
+    return !!localStorage.getItem(ACCESS_KEY) && !!localStorage.getItem(REFRESH_KEY);
+  }
+
+  private onStorageEvent(event: StorageEvent): void {
+    // `key === null` means the whole storage was cleared.
+    const relevant = [USER_KEY, ACCESS_KEY, REFRESH_KEY, ACCESS_EXPIRES_KEY, REFRESH_EXPIRES_KEY];
+    if (event.key !== null && !relevant.includes(event.key)) return;
+    const wasSignedIn = this._currentUser() !== null;
+    this._hasTokens.set(this.readHasTokens());
+    this._currentUser.set(this.loadUser());
+    if (wasSignedIn && (this._currentUser() === null || !this._hasTokens())) {
+      this._currentUser.set(null);
+      this._sessionEnded.next();
+    }
+  }
 
   // --- token access (used by the auth interceptor) ---
   get accessToken(): string | null {
@@ -96,7 +134,6 @@ export class Auth {
         id: user.id,
         name: typeof user.name === 'string' ? user.name : user.email,
         email: user.email,
-        avatar: typeof user.avatar === 'string' ? user.avatar : undefined,
         roles: Array.isArray(user.roles) ? user.roles.filter((r): r is string => typeof r === 'string') : [],
       };
     } catch {
@@ -149,7 +186,11 @@ export class Auth {
     const shared$ = this.api.post<AuthResultDTO>('/auth/refresh', JSON.stringify(token)).pipe(
       tap((result) => this.applyAuthResult(result)),
       map(() => true),
-      catchError(() => {
+      catchError((err: unknown) => {
+        // Only an explicit rejection of the refresh token ends the session.
+        // A network drop, 429 or 5xx is transient: keep the session so the
+        // user is not signed out because their connection blinked.
+        if (this.isTransientFailure(err)) return of(false);
         this.clearSession();
         return of(false);
       }),
@@ -160,6 +201,26 @@ export class Auth {
     );
     this.refreshInFlight$ = shared$;
     return shared$;
+  }
+
+  private isTransientFailure(err: unknown): boolean {
+    if (!(err instanceof ApiError)) return false; // e.g. invalid auth payload: not transient
+    return err.status === 0 || err.status === 429 || err.status >= 500;
+  }
+
+  /**
+   * Called when the backend says 401 and the session cannot be renewed.
+   * Ends the session and, if the user is on a protected page, sends them to
+   * login with a validated return URL.
+   */
+  expireSession(): void {
+    const currentUrl = this.router.url ?? '';
+    this.clearSession();
+    const protectedPrefixes = ['/checkout', '/user/profile', '/user/orders', '/user/wishlist'];
+    if (protectedPrefixes.some((p) => currentUrl === p || currentUrl.startsWith(p + '/') || currentUrl.startsWith(p + '?'))) {
+      const returnUrl = getSafeReturnUrl(currentUrl);
+      this.router.navigate(['/user/login'], returnUrl ? { queryParams: { returnUrl } } : undefined);
+    }
   }
 
   /**
@@ -188,12 +249,15 @@ export class Auth {
 
   // Clears tokens + user without calling the API (used on 401 after failed refresh).
   clearSession(): void {
+    const hadSession = this._currentUser() !== null || this.readHasTokens();
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(ACCESS_KEY);
     localStorage.removeItem(REFRESH_KEY);
     localStorage.removeItem(ACCESS_EXPIRES_KEY);
     localStorage.removeItem(REFRESH_EXPIRES_KEY);
     this._currentUser.set(null);
+    this._hasTokens.set(false);
+    if (hadSession) this._sessionEnded.next();
   }
 
   private applyAuthResult(result: unknown): void {
@@ -207,7 +271,6 @@ export class Auth {
       id: normalized.UserId,
       name: normalized.FullName,
       email: normalized.Email,
-      avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(normalized.FullName || normalized.Email)}&backgroundColor=2563eb&textColor=ffffff`,
       roles: normalized.Roles ?? [],
     };
     localStorage.setItem(ACCESS_KEY, normalized.AccessToken);
@@ -224,5 +287,6 @@ export class Auth {
     }
     localStorage.setItem(USER_KEY, JSON.stringify(user));
     this._currentUser.set(user);
+    this._hasTokens.set(true);
   }
 }

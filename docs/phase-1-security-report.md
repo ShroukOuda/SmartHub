@@ -443,3 +443,38 @@ adopts the HttpOnly refresh-cookie proposal; see the proposal doc.
 `security/phase-1-auth-hardening` in `~/workspace/smarthub-analysis`
 (a local clone of `ShroukOuda/SmartHub`). Committing and opening a
 pull request need your go-ahead.*
+
+---
+
+# Phase 1b (delta) - 2026-12-01
+
+Branch: `security/phase-1b-delta` (local, from `main` fa5e0a4). Baseline before changes: 108/108 tests passed, build passed (re-run on 2026-12-01, Chrome 157). After: **124/124 tests pass, build passes** (hash 3aaa9c78f5c80b11, initial total 523.62 kB raw / 142.75 kB transfer).
+
+## Implemented in 1b
+| # | Severity | Change |
+|---|---|---|
+| 3 | Medium | `Auth.isLoggedIn` now requires the user object AND both tokens (UI header, wishlist check). |
+| 4 | Medium | Refresh failure only ends the session when the backend rejects the token (400/401/403/404). Network error, 429, 5xx keep the session. |
+| 5 | Medium | `storage` event listener keeps tabs in sync (logout/login/refresh in another tab). |
+| 6 | Medium | `Auth.sessionEnded$` + app initializer clears cart id, guest token and cached items when a signed-in session ends. |
+| 7 | Medium | `safe-error.ts`: fixed safe messages for 401/403/404/429/5xx/network; 400/409 keep a plain backend sentence unless it looks like a stack trace or JWT. `ApiError.retryAfterSeconds` from `Retry-After`. |
+| 8 | Medium | 401 on an authenticated request with no refresh token (or a rejected refresh) calls `Auth.expireSession()`: clears state and redirects to login with a validated `returnUrl` only from protected pages. |
+| 9 | Medium | DiceBear removed; the user menu renders initials locally. No name/email leaves the page. |
+| 11 | Medium | App initializer renews an already-expired access token at startup (5 s cap, never blocks on failure). There is no backend "me" endpoint, so full server-side validation at boot is not possible. |
+| 12 | Low | Contact form no longer logs name/email/message. |
+| 2 | High | CSP `<meta>` in `index.html` (script/style/font/img/connect/object/base/form). Critical-CSS inlining turned off in the production build (`inlineCritical: false`) because its inline `onload` handler would be blocked by the CSP. Headless Chrome loaded the built app under the CSP and rendered the shell; not tested against live API, fonts or images in a real browser session. `frame-ancestors` is ignored in `<meta>`: send it as a header from the host. |
+
+New/updated specs: `safe-error.spec.ts` (3), `app.config.spec.ts` (2), `auth.spec.ts` (+7), `auth.interceptor.spec.ts` (+3), `api-client.spec.ts` (+1, one expectation updated for the 404 message).
+
+## Still open (needs backend or decisions)
+- **High: tokens in localStorage.** Needs backend HttpOnly refresh cookie, CORS `AllowCredentials` (Program.cs CORS policy has AllowAnyMethod/AnyHeader and no AllowCredentials), CSRF. Unchanged.
+- **High (backend): wishlist IDOR.** `AddWishlistDTO.UserId` is taken from the request body by `WishlistService.AddToWishlistAsync`; the controller does not override it from the JWT. A signed-in user can add items to another user's wishlist by sending a different UserId. The frontend must keep sending the field until the backend derives it from the token. Same pattern should be checked in other DTOs that carry `UserId` (addresses, orders, returns, notifications).
+- **Medium (backend): no Allow-Credentials and refresh tokens in JSON bodies**, so refresh-token rotation/reuse detection is not visible from the frontend.
+- **Low:** guest token still persisted; login success payload not verified against a real login; `isAdmin` unused; CSP depends on the host also sending headers for `frame-ancestors`.
+- Backend observations (read only, ECommerce repo): invalid refresh token returns 400 (BadRequestException) and missing user 404; `UnauthorizedAccessException` maps to 403; 5xx returns a generic message outside Development (stack trace only in Development, so make sure production runs with `ASPNETCORE_ENVIRONMENT != Development`); rate limit returns 429 without a Retry-After header.
+
+## Manual checks (in addition to section 11 above)
+1. Sign in, then in another tab clear `smarthub_*` keys: the first tab should show signed out and an empty cart.
+2. DevTools Network > Offline, force a 401: you stay signed in (no logout), request fails with the network message.
+3. Header shows initials, no request to api.dicebear.com.
+4. DevTools console: no CSP violation messages on home, product, cart, login, checkout.

@@ -213,4 +213,39 @@ describe('authInterceptor', () => {
     // Only the one request above; no second refresh was triggered.
     httpMock.expectNone(`${API}/auth/refresh`);
   });
+
+  // ---- Phase 1b ----
+  it('ends the session on a 401 for an authenticated request when there is no refresh token', () => {
+    localStorage.setItem('smarthub_access_token', 'access-1');
+    localStorage.setItem(
+      'smarthub_auth_user',
+      JSON.stringify({ id: 'u-1', name: 'T', email: 't@example.com', roles: [] }),
+    );
+    const error = jasmine.createSpy('error');
+    http.get(`${API}/orders`).subscribe({ error });
+    httpMock.expectOne(`${API}/orders`).flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(error).toHaveBeenCalled();
+    expect(localStorage.getItem('smarthub_access_token')).toBeNull();
+    expect(localStorage.getItem('smarthub_auth_user')).toBeNull();
+    httpMock.expectNone(`${API}/auth/refresh`);
+  });
+
+  it('keeps the session when the refresh attempt fails with a server error', () => {
+    setTokens();
+    const error = jasmine.createSpy('error');
+    http.get(`${API}/products`).subscribe({ error });
+    httpMock.expectOne(`${API}/products`).flush({}, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne(`${API}/auth/refresh`).flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(error).toHaveBeenCalled();
+    expect(localStorage.getItem('smarthub_refresh_token')).toBe('refresh-1');
+  });
+
+  it('does not end the session for a 401 on an anonymous (guest) request', () => {
+    localStorage.setItem('smarthub_cart_token', 'guest-1');
+    const error = jasmine.createSpy('error');
+    http.get(`${API}/cart/c-1`).subscribe({ error });
+    httpMock.expectOne(`${API}/cart/c-1`).flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(error).toHaveBeenCalled();
+    expect(localStorage.getItem('smarthub_cart_token')).toBe('guest-1');
+  });
 });

@@ -299,3 +299,6 @@ auth-result normalization, the interceptor (token attachment, retry-once,
 single-flight refresh), `Auth`, `ApiClient` envelope handling, the guard,
 and the cart claim/expiry behaviour, plus the pre-existing component
 specs.
+
+### Phase 1b additions
+See `docs/phase-1-security-report.md` (Phase 1b section): token-aware `isLoggedIn`, cross-tab sync, refresh keeps the session on network/5xx failures, central safe error messages, cart cleanup on logout, local initials avatar, and a Content Security Policy in `index.html`. Tokens are still in `localStorage`; HttpOnly cookie auth still needs backend changes.

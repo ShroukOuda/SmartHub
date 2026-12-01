@@ -27,6 +27,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly errors?: ApiErrorItem[] | null,
+    readonly retryAfterSeconds?: number | null,
   ) {
     super(message);
     this.name = 'ApiError';

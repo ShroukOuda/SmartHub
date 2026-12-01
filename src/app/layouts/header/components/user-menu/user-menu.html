@@ -1,7 +1,7 @@
 <div class="user-menu">
     @if (auth.isLoggedIn()) {
     <button class="user-menu__trigger" (click)="toggleOpen()">
-        <img [src]="auth.currentUser()!.avatar" class="user-menu__avatar" [alt]="auth.currentUser()!.name" />
+        <span class="user-menu__avatar" role="img" [attr.aria-label]="auth.currentUser()!.name">{{ initials() }}</span>
     </button>
     @if (open()) {
         <div class="user-menu__dropdown">

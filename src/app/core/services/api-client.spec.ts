@@ -70,7 +70,7 @@ describe('ApiClient', () => {
     httpMock
       .expectOne(`${API}/products`)
       .flush({ success: false, message: 'Not found.', data: null }, { status: 404, statusText: 'Not Found' });
-    expect((error as { message: string }).message).toBe('Not found.');
+    expect((error as { message: string }).message).toBe('The requested item was not found.');
 
     let netError: unknown;
     api.get<string>('/products').subscribe({ error: (e) => (netError = e) });
@@ -88,5 +88,25 @@ describe('ApiClient', () => {
       .flush({ message: 'Failed.' }, { status: 500, statusText: 'Server Error' });
     expect((error as Error).message).not.toContain('access-');
     expect((error as Error).message).not.toContain('refresh-');
+  });
+
+  it('maps 403, 429 (with Retry-After) and 500 to safe messages', () => {
+    const cases: Array<[number, string]> = [
+      [403, 'permission'],
+      [429, 'Too many requests'],
+      [500, 'our side'],
+    ];
+    for (const [status, text] of cases) {
+      let error: unknown;
+      api.get('/products').subscribe({ error: (e) => (error = e) });
+      httpMock
+        .expectOne(`${API}/products`)
+        .flush({ message: 'internal: ' + status }, { status, statusText: 'x', headers: { 'Retry-After': '30' } });
+      const err = error as { message: string; status: number; retryAfterSeconds: number | null };
+      expect(err.status).toBe(status);
+      expect(err.message).toContain(text);
+      expect(err.message).not.toContain('internal');
+      expect(err.retryAfterSeconds).toBe(30);
+    }
   });
 });

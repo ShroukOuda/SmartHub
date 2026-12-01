@@ -70,11 +70,28 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         req.context.get(AUTH_RETRY) ||
         !auth.refreshToken
       ) {
+        // 401 on an authenticated request with nothing to refresh with:
+        // the session is dead, end it instead of leaving the UI signed in.
+        if (
+          httpErr.status === 401 &&
+          trusted &&
+          !isAuthEndpointUrl(req.url) &&
+          !req.context.get(AUTH_RETRY) &&
+          authedReq.headers.has('Authorization')
+        ) {
+          auth.expireSession();
+        }
         return throwError(() => err);
       }
       return auth.refreshShared().pipe(
         switchMap((ok) => {
-          if (!ok) return throwError(() => err);
+          if (!ok) {
+            // Rejected refresh already cleared the session; send the user to
+            // login if they are on a protected page. A transient failure keeps
+            // the session (and just surfaces the original 401).
+            if (!auth.refreshToken) auth.expireSession();
+            return throwError(() => err);
+          }
           const newToken = auth.accessToken;
           if (!newToken) return throwError(() => err);
           const retry = authedReq.clone({

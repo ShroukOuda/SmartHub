@@ -5,8 +5,7 @@ import { Injectable } from '@angular/core';
 })
 export class Contact {
   submit(name: string, email: string, message: string): boolean {
-  // Simulate form submission
-  console.log('Contact form:', { name, email, message });
+  // Simulated submission. Do not log the form contents (PII).
   return true;
   }
 }

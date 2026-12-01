@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map, catchError, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse, ApiError } from '../models/api-response';
+import { safeErrorMessage } from '../security/safe-error';
 
 type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -75,6 +76,7 @@ export class ApiClient {
       status?: number;
       error?: Record<string, unknown>;
       message?: string;
+      headers?: { get(name: string): string | null };
     };
     const body = httpErr?.error && typeof httpErr.error === 'object' ? httpErr.error : {};
     const status =
@@ -82,14 +84,16 @@ export class ApiClient {
       (typeof body['StatusCode'] === 'number' ? body['StatusCode'] : null) ??
       (typeof body['statusCode'] === 'number' ? body['statusCode'] : null) ??
       0;
-    const message =
+    const backendMessage =
       (typeof body['Message'] === 'string' ? body['Message'] : null) ??
-      (typeof body['message'] === 'string' ? body['message'] : null) ??
-      (status === 0 ? 'Cannot reach the server. Check your connection.' : null) ??
-      httpErr?.message ??
-      'Something went wrong. Please try again.';
+      (typeof body['message'] === 'string' ? body['message'] : null);
+    // Status-aware, UI-safe message: 401/403/404/429/5xx never echo backend
+    // text; 400/409 keep a plain backend sentence (the useful part).
+    const message = safeErrorMessage(status, backendMessage);
+    const retryRaw = httpErr?.headers?.get?.('Retry-After') ?? null;
+    const retryAfter = retryRaw !== null && /^\d+$/.test(retryRaw) ? Number(retryRaw) : null;
     const errors = (body['Errors'] ?? body['errors'] ?? null) as ApiError['errors'];
-    return new ApiError(message, status, errors);
+    return new ApiError(message, status, errors, retryAfter);
   }
 
   private toHttpParams(params?: QueryParams): HttpParams {
