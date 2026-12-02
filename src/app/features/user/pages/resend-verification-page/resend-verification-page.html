@@ -1,0 +1,21 @@
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></div>
+    <h1 class="auth-card__title">Resend verification email</h1>
+    <p class="auth-card__sub">Enter the email you signed up with and we'll send a new link.</p>
+    @if (sent()) { <div class="alert alert--success" role="status">If that address has an unverified account, a new link is on its way. Check your inbox and spam folder.</div> }
+    @if (error()) { <div class="alert alert--error" role="alert">{{ error() }}</div> }
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="auth-form" novalidate>
+      <div class="field" [class.field--error]="invalid()">
+        <label for="resend-email">Email</label>
+        <input id="resend-email" formControlName="email" type="email" autocomplete="email" placeholder="you@example.com" />
+        @if (invalid()) { <span class="field__error">Enter a valid email address.</span> }
+      </div>
+      <button type="submit" class="auth-form__btn" [disabled]="loading() || cooldown() > 0">
+        @if (loading()) { <span class="spinner"></span> }
+        {{ cooldown() > 0 ? 'Resend available in ' + cooldown() + 's' : (loading() ? 'Sending…' : 'Send verification email') }}
+      </button>
+    </form>
+    <p class="auth-card__foot"><a class="auth-card__link" routerLink="/user/login">Back to sign in</a></p>
+  </div>
+</div>
