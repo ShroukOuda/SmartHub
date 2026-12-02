@@ -161,6 +161,19 @@ export class Auth {
       .pipe(map(() => 'Account created. Check your email to confirm your account, then sign in.'));
   }
 
+  /** Confirm an email address with the token from the verification link. */
+  confirmEmail(email: string, token: string): Observable<void> {
+    return this.api.get<unknown>('/auth/confirm-email', { email, token }).pipe(map(() => void 0));
+  }
+
+  /** Ask the backend to send a new verification email. */
+  resendConfirmationEmail(email: string): Observable<void> {
+    // [FromBody] string -> the body must be a JSON string literal.
+    return this.api
+      .post<unknown>('/auth/resend-confirmation-email', JSON.stringify(email))
+      .pipe(map(() => void 0));
+  }
+
   /**
    * Refresh the access token using the stored refresh token. Single source
    * of truth for the interceptor's 401 retry.
