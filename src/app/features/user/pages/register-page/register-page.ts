@@ -27,8 +27,16 @@ export class RegisterPage {
     confirmPassword: ['', Validators.required],
   });
 
+  invalid(name: keyof typeof this.form.controls): boolean {
+    const c = this.form.controls[name];
+    return c.invalid && (c.touched || c.dirty);
+  }
+
   onSubmit(): void {
-    if (this.form.invalid) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
     const v = this.form.value;
     if (v.password !== v.confirmPassword) {
       this.error.set('Passwords do not match.');
@@ -44,7 +52,7 @@ export class RegisterPage {
       password: v.password!,
       confirmPassword: v.confirmPassword!,
     }).subscribe({
-      next: () => this.router.navigate(['/user/login'], { queryParams: { registered: 1 } }),
+      next: () => this.router.navigate(['/user/verify-email'], { queryParams: { email: v.email } }),
       error: err => {
         this.loading.set(false);
         this.error.set(err.message || 'Registration failed. Please try again.');

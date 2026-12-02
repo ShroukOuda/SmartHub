@@ -1,0 +1,43 @@
+<div class="auth-page">
+  <div class="auth-card">
+    @switch (status()) {
+      @case ('verifying') {
+        <div class="auth-card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></div>
+        <h1 class="auth-card__title">Verifying your email…</h1>
+        <p class="auth-card__sub">One moment.</p>
+      }
+      @case ('verified') {
+        <div class="auth-card__icon auth-card__icon--success"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <h1 class="auth-card__title">Email verified</h1>
+        <p class="auth-card__sub">Your address is confirmed. You can sign in now.</p>
+        <button type="button" class="auth-form__btn" style="width:100%" (click)="goToLogin()">Continue to sign in</button>
+      }
+      @case ('failed') {
+        <div class="auth-card__icon auth-card__icon--danger"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></div>
+        <h1 class="auth-card__title">Verification failed</h1>
+        <div class="alert alert--error" role="alert">{{ error() }}</div>
+        <a class="auth-form__btn" style="width:100%" routerLink="/user/resend-verification" [queryParams]="{ email: email() || null }">Send a new link</a>
+      }
+      @default {
+        <div class="auth-card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></div>
+        <h1 class="auth-card__title">Check your inbox</h1>
+        <p class="auth-card__sub">
+          @if (email()) { We sent a verification link to <strong>{{ email() }}</strong>. }
+          @else { We sent you a verification link. }
+          Open it to activate your account.
+        </p>
+        @if (resendMessage()) { <div class="alert alert--success" role="status">{{ resendMessage() }}</div> }
+        @if (resendError()) { <div class="alert alert--error" role="alert">{{ resendError() }}</div> }
+        @if (email()) {
+          <button type="button" class="auth-form__btn auth-form__btn--ghost" style="width:100%" (click)="resend()" [disabled]="resending() || cooldown() > 0">
+            @if (resending()) { <span class="spinner"></span> }
+            {{ cooldown() > 0 ? 'Resend available in ' + cooldown() + 's' : 'Resend verification email' }}
+          </button>
+        } @else {
+          <a class="auth-form__btn auth-form__btn--ghost" style="width:100%" routerLink="/user/resend-verification">Resend verification email</a>
+        }
+        <p class="auth-card__foot"><a class="auth-card__link" routerLink="/user/login">Back to sign in</a></p>
+      }
+    }
+  </div>
+</div>
