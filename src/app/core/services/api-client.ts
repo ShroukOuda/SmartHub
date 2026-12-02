@@ -5,6 +5,21 @@ import { environment } from '../../../environments/environment';
 import { ApiResponse, ApiError } from '../models/api-response';
 import { safeErrorMessage } from '../security/safe-error';
 
+// The API serializes camelCase (ASP.NET default) but the DTOs here are
+// PascalCase. Normalize every object key to PascalCase once, so mappers
+// and pages work with either casing.
+export function toPascalKeys<T>(value: unknown): T {
+  if (Array.isArray(value)) return value.map((v) => toPascalKeys(v)) as unknown as T;
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k.charAt(0).toUpperCase() + k.slice(1)] = toPascalKeys(v);
+    }
+    return out as T;
+  }
+  return value as T;
+}
+
 type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
 // Thin wrapper around HttpClient that knows the API's response envelope.
@@ -64,8 +79,8 @@ export class ApiClient {
     // Envelope (`Data`/`data`) or, for endpoints that return a bare
     // payload, the body itself.
     const data = record['Data'] ?? record['data'];
-    if (data !== undefined) return data as T;
-    return res as T;
+    if (data !== undefined) return toPascalKeys<T>(data);
+    return toPascalKeys<T>(res);
   }
 
   private toApiError(err: unknown): ApiError {

@@ -33,6 +33,23 @@ describe('ApiClient', () => {
     expect(result).toBe('hello');
   });
 
+  it('normalizes camelCase payload keys to PascalCase', () => {
+    let result: unknown;
+    api.get('/products').subscribe((v) => (result = v));
+    httpMock.expectOne(`${API}/products`).flush({
+      success: true,
+      data: { items: [{ id: 'a', name: 'X' }], totalCount: 1 },
+    });
+    expect(result).toEqual({ Items: [{ Id: 'a', Name: 'X' }], TotalCount: 1 });
+  });
+
+  it('keeps PascalCase payload keys unchanged', () => {
+    let result: unknown;
+    api.get('/products').subscribe((v) => (result = v));
+    httpMock.expectOne(`${API}/products`).flush({ Success: true, Data: { Items: [{ Id: 'a' }] } });
+    expect(result).toEqual({ Items: [{ Id: 'a' }] });
+  });
+
   it('throws an ApiError when Success is false, preserving backend validation info', () => {
     let error: unknown;
     api.get<string>('/products').subscribe({ error: (e) => (error = e) });
