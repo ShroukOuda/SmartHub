@@ -17,6 +17,7 @@ export class LoginPage {
   error = signal('');
   info = signal('');
   loading = signal(false);
+  needsVerification = signal(false);
 
   private fb = inject(FormBuilder);
   private auth = inject(Auth);
@@ -30,15 +31,27 @@ export class LoginPage {
   });
 
   constructor() {
-    if (this.route.snapshot.queryParamMap.get('registered')) {
+    const q = this.route.snapshot.queryParamMap;
+    if (q.get('verified')) {
+      this.info.set('Email verified. You can sign in now.');
+    } else if (q.get('registered')) {
       this.info.set('Account created. Confirm your email if asked, then sign in.');
     }
   }
 
+  invalid(name: 'email' | 'password'): boolean {
+    const c = this.form.controls[name];
+    return c.invalid && (c.touched || c.dirty);
+  }
+
   onSubmit(): void {
-    if (this.form.invalid) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
+    this.needsVerification.set(false);
     // Login, then claim the guest cart BEFORE navigating away, so the
     // claim is not lost by a race with navigation. `claim()` swallows
     // its own errors and always completes, so a failed claim never
@@ -56,7 +69,9 @@ export class LoginPage {
         },
         error: (err) => {
           this.loading.set(false);
-          this.error.set(err.message || 'Sign in failed. Check your credentials.');
+          const message: string = err.message || 'Sign in failed. Check your credentials.';
+          this.error.set(message);
+          this.needsVerification.set(/confirm your email/i.test(message));
         },
       });
   }
