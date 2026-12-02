@@ -7,7 +7,10 @@ import {
   GetProductDetailsDTO,
   GetCategoryDTO,
   GetBrandDTO,
+  GetProductVariantDTO,
+  GetProductOptionDTO,
 } from './api-dtos';
+import { IProductVariant, IProductOption } from './ivariant';
 
 export const PLACEHOLDER_IMAGE = '/images/placeholder.svg';
 
@@ -72,4 +75,39 @@ export function mapCategory(dto: GetCategoryDTO): ICategory {
 
 export function mapBrand(dto: GetBrandDTO): IBrand {
   return { id: dto.Id, name: dto.Name, slug: dto.Slug };
+}
+
+export function mapVariant(dto: GetProductVariantDTO): IProductVariant {
+  const name = dto.VariantName || [dto.Color, dto.Size, dto.Material].filter(Boolean).join(' / ') || dto.Sku;
+  return {
+    id: dto.Id,
+    sku: dto.Sku,
+    name,
+    size: dto.Size ?? undefined,
+    color: dto.Color ?? undefined,
+    material: dto.Material ?? undefined,
+    priceAdjustment: dto.PriceAdjustment ?? 0,
+    stock: dto.StockQuantity ?? 0,
+    inStock: (dto.StockQuantity ?? 0) > 0 && dto.Status !== 'Inactive',
+  };
+}
+
+export function mapOption(dto: GetProductOptionDTO): IProductOption {
+  return {
+    id: dto.Id,
+    name: dto.Name,
+    displayType: dto.DisplayType,
+    isRequired: dto.IsRequired,
+    priceValue: dto.PriceValue ?? 0,
+    values: [...(dto.Values ?? [])]
+      .sort((a, b) => a.SortOrder - b.SortOrder)
+      .map(v => ({
+        id: v.Id,
+        value: v.Value,
+        label: v.Label || v.Value,
+        priceValue: v.PriceValue ?? 0,
+        isDefault: v.IsDefault,
+        imageUrl: v.ImageUrl ? resolveMediaUrl(v.ImageUrl) : undefined,
+      })),
+  };
 }
