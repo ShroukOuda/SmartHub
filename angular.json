@@ -63,7 +63,7 @@
               "extractLicenses": true,
               "sourceMap": false,
               "namedChunks": false,
-              "aot": false,
+              "aot": true,
               "buildOptimizer": true,
               "vendorChunk": false,
               "fileReplacements": [
