@@ -11,7 +11,7 @@
   } @else {
     <div class="cart-page__layout">
       <div class="cart-page__items">
-        @for (item of cart.items(); track item.product.id) {
+        @for (item of cart.items(); track item.product.id + (item.variantId ?? "")) {
           <app-cart-item [item]="item" />
         }
       </div>
