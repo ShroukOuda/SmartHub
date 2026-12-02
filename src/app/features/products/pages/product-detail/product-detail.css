@@ -37,3 +37,29 @@
   max-width: 480px; margin: 80px auto; text-align: center;
   display: flex; flex-direction: column; gap: 16px; align-items: center;
 }
+.product-detail__crumbs { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; }
+.product-detail__crumbs a { color: var(--text-secondary); text-decoration: none; }
+.product-detail__crumbs a:hover { color: var(--primary); }
+.product-detail__stage { position: relative; }
+.product-detail__badges { position: absolute; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.pd-badge { padding: 4px 12px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; border-radius: 20px; color: #fff; }
+.pd-badge--new { background: var(--accent); }
+.pd-badge--hot { background: #ef4444; }
+.pd-badge--best { background: #f59e0b; }
+.pd-badge--top { background: #8b5cf6; }
+.pd-group { margin: 0 0 20px; }
+.pd-group__title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-secondary); margin: 0 0 10px; }
+.pd-group__value { margin-left: 8px; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--text); }
+.pd-group__req { margin-left: 6px; font-size: 10px; color: var(--danger); }
+.pd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pd-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 9px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); color: var(--text); font-size: 14px; cursor: pointer; transition: all .15s; }
+.pd-chip small { font-size: 11px; color: var(--text-muted); }
+.pd-chip:hover:not(:disabled) { border-color: var(--primary); }
+.pd-chip--active { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); font-weight: 600; }
+.pd-chip:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
+.pd-alert { width: 100%; padding: 12px; margin-bottom: 12px; background: none; border: 1px dashed var(--primary); color: var(--primary); border-radius: var(--radius-sm); cursor: pointer; font-weight: 600; }
+.pd-facts { margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--border); display: grid; gap: 8px; font-size: 14px; }
+.pd-facts div { display: flex; justify-content: space-between; }
+.pd-facts dt { color: var(--text-muted); }
+.pd-facts dd { margin: 0; color: var(--text); font-weight: 500; }
+.product-detail__info { position: sticky; top: 90px; align-self: start; }
