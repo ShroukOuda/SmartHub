@@ -18,7 +18,13 @@ export class ContactPage {
     email:   ['', [Validators.required, Validators.email]],
     message: ['', Validators.required]
   });
+  invalid(name: 'name' | 'email' | 'message'): boolean {
+    const c = this.form.controls[name];
+    return c.invalid && (c.touched || c.dirty);
+  }
+
   onSubmit(): void {
+    this.form.markAllAsTouched();
     if (this.form.valid) {
       this.contact.submit(this.form.value.name!, this.form.value.email!, this.form.value.message!);
       this.sent.set(true);
