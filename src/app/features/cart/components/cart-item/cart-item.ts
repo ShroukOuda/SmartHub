@@ -16,7 +16,7 @@ export class CartItem {
 
   constructor(private cart: Cart) {}
 
-  increase(): void { this.cart.updateQuantity(this.item.product.id, this.item.quantity + 1); }
-  decrease(): void { this.cart.updateQuantity(this.item.product.id, this.item.quantity - 1); }
-  remove(): void { this.cart.removeItem(this.item.product.id); }
+  increase(): void { this.cart.updateQuantity(this.item.product.id, this.item.quantity + 1, this.item.variantId); }
+  decrease(): void { this.cart.updateQuantity(this.item.product.id, this.item.quantity - 1, this.item.variantId); }
+  remove(): void { this.cart.removeItem(this.item.product.id, this.item.variantId); }
 }
