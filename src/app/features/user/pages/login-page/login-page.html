@@ -1,21 +1,36 @@
 <div class="auth-page">
-    <div class="auth-card">
-    <h1 class="auth-card__title">Sign in</h1>
-    <p class="auth-card__sub">Welcome back. <a routerLink="/user/register">Create account →</a></p>
-    @if (info()) { <div class="auth-card__info">{{ info() }}</div> }
-    @if (error()) { <div class="auth-card__error">{{ error() }}</div> }
-    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="auth-form">
-        <div class="field">
-        <label>Email</label>
-        <input formControlName="email" type="email" placeholder="you@example.com" />
-        </div>
-        <div class="field">
-        <label>Password</label>
-        <input formControlName="password" type="password" placeholder="••••••••" />
-        </div>
-        <button type="submit" class="auth-form__btn" [disabled]="form.invalid || loading()">
-        {{ loading() ? 'Signing in…' : 'Sign In' }}
-        </button>
+  <div class="auth-card">
+    <div class="auth-card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+    <h1 class="auth-card__title">Welcome back</h1>
+    <p class="auth-card__sub">Sign in to your SmartHub account.</p>
+    @if (info()) { <div class="alert alert--success" role="status">{{ info() }}</div> }
+    @if (error()) {
+      <div class="alert alert--error" role="alert">
+        <span>
+          {{ error() }}
+          @if (needsVerification()) {
+            <a routerLink="/user/resend-verification" [queryParams]="{ email: form.value.email }">Resend verification email</a>
+          }
+        </span>
+      </div>
+    }
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="auth-form" novalidate>
+      <div class="field" [class.field--error]="invalid('email')">
+        <label for="login-email">Email</label>
+        <input id="login-email" formControlName="email" type="email" autocomplete="email" placeholder="you@example.com" />
+        @if (invalid('email')) { <span class="field__error">Enter a valid email address.</span> }
+      </div>
+      <div class="field" [class.field--error]="invalid('password')">
+        <label for="login-password">Password</label>
+        <input id="login-password" formControlName="password" type="password" autocomplete="current-password" placeholder="Your password" />
+        @if (invalid('password')) { <span class="field__error">Enter your password.</span> }
+      </div>
+      <button type="submit" class="auth-form__btn" [disabled]="loading()">
+        @if (loading()) { <span class="spinner"></span> }
+        {{ loading() ? 'Signing in…' : 'Sign in' }}
+      </button>
     </form>
-    </div>
+    <p class="auth-card__foot">New here? <a class="auth-card__link" routerLink="/user/register">Create an account</a></p>
+    <p class="auth-card__foot">Didn't get a verification email? <a class="auth-card__link" routerLink="/user/resend-verification">Resend it</a></p>
+  </div>
 </div>
