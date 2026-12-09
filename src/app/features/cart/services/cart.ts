@@ -61,13 +61,18 @@ export class Cart {
     localStorage.setItem(ITEMS_KEY, JSON.stringify(this._items()));
   }
 
-  addItem(product: IProduct, quantity = 1): void {
+  private same(i: ICartItem, productId: string, variantId?: string | null): boolean {
+    return i.product.id === productId && (i.variantId ?? null) === (variantId ?? null);
+  }
+
+  addItem(product: IProduct, quantity = 1, variant?: { id: string; label: string } | null): void {
+    const variantId = variant?.id ?? null;
     this._items.update(items => {
-      const existing = items.find(i => i.product.id === product.id);
+      const existing = items.find(i => this.same(i, product.id, variantId));
       if (existing) {
-        return items.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + quantity } : i);
+        return items.map(i => this.same(i, product.id, variantId) ? { ...i, quantity: i.quantity + quantity } : i);
       }
-      return [...items, { product, quantity }];
+      return [...items, { product, quantity, variantId, variantLabel: variant?.label }];
     });
     this.save();
     this.sync(async () => {
@@ -75,16 +80,16 @@ export class Cart {
       const res = await this.api.post<GetCartDTO>('/cart', {
         CartId: this.cartId,
         ProductId: product.id,
-        VariantId: null,
+        VariantId: variantId,
         Quantity: quantity,
       }).toPromise();
       this.reconcileIds(res);
     });
   }
 
-  removeItem(productId: string): void {
-    const item = this._items().find(i => i.product.id === productId);
-    this._items.update(items => items.filter(i => i.product.id !== productId));
+  removeItem(productId: string, variantId?: string | null): void {
+    const item = this._items().find(i => this.same(i, productId, variantId));
+    this._items.update(items => items.filter(i => !this.same(i, productId, variantId)));
     this.save();
     if (item?.cartItemId && this.cartId) {
       const { cartItemId } = item;
@@ -94,11 +99,11 @@ export class Cart {
     }
   }
 
-  updateQuantity(productId: string, quantity: number): void {
-    if (quantity <= 0) { this.removeItem(productId); return; }
-    const item = this._items().find(i => i.product.id === productId);
+  updateQuantity(productId: string, quantity: number, variantId?: string | null): void {
+    if (quantity <= 0) { this.removeItem(productId, variantId); return; }
+    const item = this._items().find(i => this.same(i, productId, variantId));
     this._items.update(items =>
-      items.map(i => i.product.id === productId ? { ...i, quantity } : i),
+      items.map(i => this.same(i, productId, variantId) ? { ...i, quantity } : i),
     );
     this.save();
     if (item?.cartItemId) {
@@ -173,7 +178,7 @@ export class Cart {
     if (!cart?.Items) return;
     this._items.update(items =>
       items.map(i => {
-        const match = cart.Items.find(s => s.ProductId === i.product.id);
+        const match = cart.Items.find(s => s.ProductId === i.product.id && (s.VariantId ?? null) === (i.variantId ?? null));
         return match ? { ...i, cartItemId: match.Id } : i;
       }),
     );

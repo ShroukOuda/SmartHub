@@ -17,9 +17,20 @@
     <a routerLink="/products" class="btn-primary">Back to products</a>
   </div>
 } @else if (product(); as p) {
+  <nav class="product-detail__crumbs" aria-label="Breadcrumb">
+    <a routerLink="/">Home</a> / <a routerLink="/products">Products</a> / <span>{{ p.name }}</span>
+  </nav>
   <div class="product-detail">
     <div class="product-detail__gallery">
-      <img [src]="selectedImage()" [alt]="p.name" class="product-detail__main-image" />
+      <div class="product-detail__stage">
+        <img [src]="selectedImage()" [alt]="p.name" class="product-detail__main-image" />
+        <div class="product-detail__badges">
+          @if (p.isNew) { <span class="pd-badge pd-badge--new">New</span> }
+          @if (p.isHotDeal) { <span class="pd-badge pd-badge--hot">Hot deal</span> }
+          @if (p.isBestSeller) { <span class="pd-badge pd-badge--best">Best seller</span> }
+          @if (p.isTopRated) { <span class="pd-badge pd-badge--top">Top rated</span> }
+        </div>
+      </div>
       @if (p.images.length > 1) {
         <div class="product-detail__thumbs">
           @for (img of p.images; track img) {
@@ -31,7 +42,7 @@
       }
     </div>
     <div class="product-detail__info">
-      <p class="product-detail__brand">{{ p.brand }}</p>
+      <p class="product-detail__brand">{{ p.brand }} &middot; {{ p.category }}</p>
       <h1 class="product-detail__name">{{ p.name }}</h1>
       @if (p.rating > 0) {
         <div class="product-detail__meta">
@@ -40,33 +51,76 @@
         </div>
       }
       <div class="product-detail__pricing">
-        <span class="product-detail__price">${{ p.price }}</span>
+        <span class="product-detail__price">${{ unitPrice() | number:'1.2-2' }}</span>
         @if (p.originalPrice) {
           <span class="product-detail__original">${{ p.originalPrice }}</span>
           @if (p.discount) { <span class="product-detail__save">Save {{ p.discount }}%</span> }
         }
       </div>
       <p class="product-detail__description">{{ p.description }}</p>
+
+      @if (variants().length > 0) {
+        <section class="pd-group" aria-label="Variants">
+          <h2 class="pd-group__title">Variant
+            @if (selectedVariant(); as sv) { <span class="pd-group__value">{{ sv.name }}</span> }
+          </h2>
+          <div class="pd-chips">
+            @for (v of variants(); track v.id) {
+              <button type="button" class="pd-chip" [class.pd-chip--active]="selectedVariantId() === v.id"
+                [disabled]="!v.inStock" (click)="selectVariant(v)">
+                {{ v.name }}
+                @if (v.priceAdjustment !== 0) {
+                  <small>{{ v.priceAdjustment > 0 ? '+' : '-' }}${{ v.priceAdjustment < 0 ? -v.priceAdjustment : v.priceAdjustment }}</small>
+                }
+                @if (!v.inStock) { <small>Sold out</small> }
+              </button>
+            }
+          </div>
+        </section>
+      }
+
+      @for (o of options(); track o.id) {
+        <section class="pd-group" [attr.aria-label]="o.name">
+          <h2 class="pd-group__title">{{ o.name }} @if (o.isRequired) { <span class="pd-group__req">required</span> }</h2>
+          <div class="pd-chips">
+            @for (val of o.values; track val.id) {
+              <button type="button" class="pd-chip" [class.pd-chip--active]="selectedOptions()[o.id] === val.id"
+                (click)="selectOption(o.id, val.id)">
+                {{ val.label }}
+                @if (val.priceValue !== 0) { <small>+${{ val.priceValue }}</small> }
+              </button>
+            }
+          </div>
+        </section>
+      }
+
       <div class="product-detail__qty">
-        <button (click)="decrement()" class="qty-btn" [disabled]="quantity() <= 1">&#x2212;</button>
+        <button (click)="decrement()" class="qty-btn" [disabled]="quantity() <= 1" aria-label="Decrease quantity">&#x2212;</button>
         <span>{{ quantity() }}</span>
-        <button (click)="increment()" class="qty-btn" [disabled]="p.stock === 0">&#x2B;</button>
+        <button (click)="increment()" class="qty-btn" [disabled]="availableStock() === 0 || quantity() >= availableStock()" aria-label="Increase quantity">&#x2B;</button>
       </div>
       <div class="product-detail__actions">
-        <button class="product-detail__add-btn" (click)="addToCart()" [disabled]="p.stock === 0">
+        <button class="product-detail__add-btn" (click)="addToCart()" [disabled]="availableStock() === 0">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-          {{ p.stock > 0 ? 'Add to Cart' : 'Out of Stock' }}
+          {{ availableStock() > 0 ? 'Add to Cart' : 'Out of Stock' }}
         </button>
         <button class="product-detail__wish-btn" (click)="addToWishlist()" aria-label="Save to wishlist">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
         </button>
       </div>
-      @if (p.stock < 5 && p.stock > 0) {
-        <p class="product-detail__stock-warn">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          Only {{ p.stock }} left in stock
-        </p>
+      @if (availableStock() === 0) {
+        <button type="button" class="pd-alert" (click)="toggleStockAlert()">
+          {{ alertOn() ? 'Remove back-in-stock alert' : 'Notify me when back in stock' }}
+        </button>
       }
+      @if (availableStock() < 5 && availableStock() > 0) {
+        <p class="product-detail__stock-warn">Only {{ availableStock() }} left in stock</p>
+      }
+      <dl class="pd-facts">
+        <div><dt>SKU</dt><dd>{{ selectedVariant()?.sku || p.sku }}</dd></div>
+        <div><dt>Availability</dt><dd>{{ availableStock() > 0 ? 'In stock' : 'Out of stock' }}</dd></div>
+        <div><dt>Brand</dt><dd>{{ p.brand }}</dd></div>
+      </dl>
     </div>
   </div>
   <div class="product-detail__lower">

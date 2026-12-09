@@ -2,9 +2,15 @@
   <a [routerLink]="['/products', product.id]" class="product-card__link">
     <div class="product-card__image-wrap">
       <img [src]="product.thumbnail" [alt]="product.name" class="product-card__image" loading="lazy" />
-      @if (product.isNew) {
-        <span class="product-card__badge product-card__badge--new">New</span>
-      }
+      <div class="product-card__badges">
+        @if (product.isNew) { <span class="product-card__badge product-card__badge--new">New</span> }
+        @if (product.isHotDeal) { <span class="product-card__badge product-card__badge--hot">Hot deal</span> }
+        @if (product.isBestSeller) { <span class="product-card__badge product-card__badge--best">Best seller</span> }
+        @if (product.isTopRated) { <span class="product-card__badge product-card__badge--top">Top rated</span> }
+        @if (product.isFeatured && !product.isNew && !product.isHotDeal && !product.isBestSeller && !product.isTopRated) {
+          <span class="product-card__badge product-card__badge--featured">Featured</span>
+        }
+      </div>
       @if (product.discount) {
         <span class="product-card__badge product-card__badge--sale">-{{ product.discount }}%</span>
       }

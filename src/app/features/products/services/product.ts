@@ -11,13 +11,19 @@ import {
   GetCategoryDTO,
   GetBrandDTO,
   GetReviewDTO,
+  GetProductVariantDTO,
+  GetProductOptionDTO,
 } from '../../../core/models/api-dtos';
 import {
   mapProductListItem,
   mapProductDetails,
   mapCategory,
   mapBrand,
+  mapVariant,
+  mapOption,
+  resolveMediaUrl,
 } from '../../../core/models/mappers';
+import { IProductVariant, IProductOption } from '../../../core/models/ivariant';
 import { IProductFilters } from '../models/iproduct-filters';
 import { IReview } from '../models/ireview';
 
@@ -70,5 +76,63 @@ export class Product {
         })),
       ),
     );
+  }
+
+  // GET /product-variants/product/{productId}
+  getVariants(productId: string): Observable<IProductVariant[]> {
+    return this.api
+      .get<GetProductVariantDTO[]>(`/product-variants/product/${productId}`)
+      .pipe(map(list => (list ?? []).map(mapVariant)));
+  }
+
+  // GET /product-variants/{id}
+  getVariantById(id: string): Observable<IProductVariant> {
+    return this.api.get<GetProductVariantDTO>(`/product-variants/${id}`).pipe(map(mapVariant));
+  }
+
+  // GET /product-variants/product/{productId}/sku/{sku}
+  getVariantBySku(productId: string, sku: string): Observable<IProductVariant> {
+    return this.api
+      .get<GetProductVariantDTO>(`/product-variants/product/${productId}/sku/${encodeURIComponent(sku)}`)
+      .pipe(map(mapVariant));
+  }
+
+  // GET /product-options/product/{productId}
+  getOptions(productId: string): Observable<IProductOption[]> {
+    return this.api
+      .get<GetProductOptionDTO[]>(`/product-options/product/${productId}`)
+      .pipe(map(list => (list ?? []).map(mapOption)));
+  }
+
+  // GET /product-options/{id}
+  getOptionById(id: string): Observable<IProductOption> {
+    return this.api.get<GetProductOptionDTO>(`/product-options/${id}`).pipe(map(mapOption));
+  }
+
+  // GET /products/{productId}/images
+  getImages(productId: string): Observable<string[]> {
+    return this.api
+      .get<{ ImageUrl?: string }[]>(`/products/${productId}/images`)
+      .pipe(map(list => (list ?? []).map(i => resolveMediaUrl(i.ImageUrl)).filter(Boolean)));
+  }
+
+  // POST /products/{productId}/subscribe-stock-alert (Customer)
+  subscribeStockAlert(productId: string): Observable<unknown> {
+    return this.api.post<unknown>(`/products/${productId}/subscribe-stock-alert`);
+  }
+
+  // DELETE /products/{productId}/unsubscribe-stock-alert (Customer)
+  unsubscribeStockAlert(productId: string): Observable<unknown> {
+    return this.api.delete<unknown>(`/products/${productId}/unsubscribe-stock-alert`);
+  }
+
+  // GET /categories/{id}
+  getCategoryById(id: string): Observable<ICategory> {
+    return this.api.get<GetCategoryDTO>(`/categories/${id}`).pipe(map(mapCategory));
+  }
+
+  // GET /brands/{id}
+  getBrandById(id: string): Observable<IBrand> {
+    return this.api.get<GetBrandDTO>(`/brands/${id}`).pipe(map(mapBrand));
   }
 }

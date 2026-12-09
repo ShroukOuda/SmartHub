@@ -146,3 +146,41 @@ export interface GetOrderDTO {
   CreatedAt: string;
   Items: GetOrderItemDTO[];
 }
+
+export interface GetProductVariantDTO {
+  Id: string;
+  Sku: string;
+  VariantName: string;
+  Size?: string | null;
+  Color?: string | null;
+  Material?: string | null;
+  PriceAdjustment: number;
+  StockQuantity: number;
+  StockStatus: string;
+  Status: string;
+  ProductId: string;
+}
+
+export interface GetProductOptionValueDTO {
+  Id: string;
+  Value: string;
+  Label: string;
+  PriceValue: number;
+  IsDefault: boolean;
+  SortOrder: number;
+  ImageUrl: string;
+  OptionId: string;
+}
+
+export interface GetProductOptionDTO {
+  Id: string;
+  Name: string;
+  DisplayType: string;
+  Type: string;
+  AttributeKey: string;
+  IsRequired: boolean;
+  PriceValue: number;
+  SortOrder: number;
+  ProductId: string;
+  Values: GetProductOptionValueDTO[];
+}

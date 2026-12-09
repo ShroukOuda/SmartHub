@@ -5,6 +5,7 @@
   <div class="cart-item__details">
     <p class="cart-item__brand">{{ item.product.brand }}</p>
     <a [routerLink]="['/products', item.product.id]" class="cart-item__name">{{ item.product.name }}</a>
+    @if (item.variantLabel) { <p class="cart-item__brand">{{ item.variantLabel }}</p> }
     <p class="cart-item__price">${{ item.product.price }}</p>
   </div>
   <div class="cart-item__actions">

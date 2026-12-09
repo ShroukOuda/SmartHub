@@ -9,7 +9,7 @@
     <p>Payment is collected when the order is placed. Online card payment is coming soon.</p>
   </div>
   <div class="order-review__items">
-    @for (item of cart.items(); track item.product.id) {
+    @for (item of cart.items(); track item.product.id + (item.variantId ?? "")) {
       <div class="order-review__item">
         <img [src]="item.product.thumbnail" [alt]="item.product.name" />
         <span>{{ item.product.name }} &times; {{ item.quantity }}</span>
